@@ -1,0 +1,5 @@
+[OK] 样例数据包已生成: E:\大二上\信息系统分析与设计\期末\05-实施成果\sample-data\classroom-ISAD-2026w15-01.packet.json
+     目录: data/classroom/2026-w15/ISAD-2026w15-01/
+     行数: {"attendance":4,"danmaku":2,"questions":2,"answers":6,"rollcall":4,"duplicates":0}
+     文件: attendance.csv, danmaku.csv, questions.csv, answers.csv, fairness/rollcall.csv, fairness/duplicates.csv, fairness/difficulty.csv
+     种子: ISAD-2026w15-01|7ffa5368f5119ac5e13a5350c0671d827613e646ddbc9852bf812d15030af4d3

@@ -1,0 +1,17 @@
+[
+  {
+    "packet": "classroom-ISAD-2026w15-01.packet.json",
+    "reason": "dry-run: no network (simulated 409)",
+    "queued_at": "2026-12-16T03:28:02.078975+00:00",
+    "files": {
+      "data/classroom/2026-w15/ISAD-2026w15-01/answers.csv": "id,question_id,alias_hash,choice,created_at\r\n1,7,1d841bc0ee98,0,2026-12-15T10:01:00Z\r\n2,7,808b4f622159,0,2026-12-15T10:02:00Z\r\n3,7,c68e0104467c,1,2026-12-15T10:03:00Z\r\n4,7,e6bb13166f94,0,2026-12-15T10:04:00Z\r\n5,8,1d841bc0ee98,1,2026-12-15T10:05:00Z\r\n6,8,808b4f622159,2,2026-12-15T10:06:00Z\r\n",
+      "data/classroom/2026-w15/ISAD-2026w15-01/attendance.csv": "alias,sidMask,status,note,marked_at\r\n同学-1D84,71E6,正常,班长,\r\n同学-808B,0BC1,正常,,\r\n同学-C68E,A5D3,请假,病假,\r\n同学-E6BB,D386,正常,,\r\n",
+      "data/classroom/2026-w15/ISAD-2026w15-01/danmaku.csv": "id,alias,content,visible,created_at\r\n1,同学-1D84,这题选 A 吧,true,2026-12-15T10:00:30Z\r\n2,同学-808B,老师能再讲一下 ER 图吗,true,2026-12-15T10:02:30Z\r\n",
+      "data/classroom/2026-w15/ISAD-2026w15-01/fairness/difficulty.csv": "question_id,correct_rate,difficulty,sample_size,hint\r\n7,0.75,0.75,4,掌握良好（≥70%），可进入拓展题\r\n8,0.5,0.5,2,正确率中等（40%–70%），建议课后发布解析与同类练习\r\n",
+      "data/classroom/2026-w15/ISAD-2026w15-01/fairness/duplicates.csv": "question_id,alias_hash,alias,session_hash,reason,evidence_count\r\n",
+      "data/classroom/2026-w15/ISAD-2026w15-01/fairness/rollcall.csv": "seq,alias,sidMask,seed,lesson_id\r\n1,同学-C68E,A5D3,ISAD-2026w15-01|7ffa5368f5119ac5e13a5350c0671d827613e646ddbc9852bf812d15030af4d3,ISAD-2026w15-01\r\n2,同学-808B,0BC1,ISAD-2026w15-01|7ffa5368f5119ac5e13a5350c0671d827613e646ddbc9852bf812d15030af4d3,ISAD-2026w15-01\r\n3,同学-1D84,71E6,ISAD-2026w15-01|7ffa5368f5119ac5e13a5350c0671d827613e646ddbc9852bf812d15030af4d3,ISAD-2026w15-01\r\n4,同学-E6BB,D386,ISAD-2026w15-01|7ffa5368f5119ac5e13a5350c0671d827613e646ddbc9852bf812d15030af4d3,ISAD-2026w15-01\r\n",
+      "data/classroom/2026-w15/ISAD-2026w15-01/manifest.json": "{\n  \"schema_version\": \"1.0\",\n  \"lesson_id\": \"ISAD-2026w15-01\",\n  \"generated_at\": \"2026-12-16T03:26:14.931Z\",\n  \"source_hash\": \"1ae1de95c5e3e64faf7244e3a7cd0bf24e7df2c9ee08069c23ce7db87b400bed\",\n  \"row_counts\": {\n    \"attendance\": 4,\n    \"danmaku\": 2,\n    \"questions\": 2,\n    \"answers\": 6,\n    \"rollcall\": 4,\n    \"duplicates\": 0\n  },\n  \"sanitizer_version\": \"sha256-mask-v1\",\n  \"sources\": {\n    \"questions\": \"ok\",\n    \"danmaku\": \"ok\"\n  }\n}",
+      "data/classroom/2026-w15/ISAD-2026w15-01/questions.csv": "id,stem,options,answer_index,difficulty,published\r\n7,需求分析阶段的核心产出是什么？,\"[\"\"需求规格说明书\"\",\"\"项目计划\"\",\"\"测试报告\"\",\"\"用户手册\"\"]\",0,0.75,true\r\n8,ER 图中的菱形表示？,\"[\"\"实体\"\",\"\"联系\"\",\"\"属性\"\",\"\"主键\"\"]\",1,0.5,true\r\n"
+    }
+  }
+]

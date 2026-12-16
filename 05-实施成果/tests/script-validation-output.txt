@@ -1,0 +1,2 @@
+[VALIDATION ERROR] bad.packet.json:answers.csv 含禁止字段/明文标识 display_name
+[SELF-CHECK] sha256(classflow)=10b35e6e9c413e3a... base64 往返 OK
