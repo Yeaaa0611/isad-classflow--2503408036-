@@ -16,10 +16,20 @@
   .btn{display:inline-block;background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;margin:4px 6px 4px 0;}
   .btn.ghost{background:#eef1fa;color:#334;}
   pre{background:#1e2430;color:#e8ecf5;padding:12px;border-radius:8px;font-size:12px;overflow:auto;max-height:220px;}
-  /* ClassFlow 悬浮条依赖的最小样式 */
-  #cfDock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;background:#fff;border:1px solid #dfe4ee;border-radius:30px;padding:7px 12px;box-shadow:0 6px 24px rgba(30,50,90,.16);z-index:9000;}
-  #cfDock .cf-tool{display:flex;flex-direction:column;align-items:center;min-width:46px;background:none;border:0;font-size:11px;color:#445;cursor:pointer;}
-  #cfDock .cf-ico{font-size:16px;}
+  /* ClassFlow 悬浮条样式（取证页：默认展开六按钮、隐藏折叠开关，便于截图） */
+  #cfDock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:#fff;border:1px solid #dfe4ee;border-radius:30px;padding:7px 10px;box-shadow:0 6px 24px rgba(30,50,90,.16);}
+  #cfDock .cf-tools{display:flex;gap:2px;}
+  #cfDock .cf-tools[hidden]{display:flex;}      /* 取证页强制展开六按钮 */
+  #cfDock .cf-toggle{display:none;}             /* 取证页隐藏 CF 折叠开关 */
+  #cfDock .cf-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;background:none;border:0;font-size:11px;color:#445;cursor:pointer;white-space:nowrap;padding:2px 4px;}
+  #cfDock .cf-ico{font-size:16px;line-height:1.1;}
+  /* 375px 窄屏：六按钮保持一行、等分宽度、不换行 */
+  @media (max-width:480px){
+    #cfDock{left:8px;right:8px;bottom:8px;transform:none;padding:6px 4px;}
+    #cfDock .cf-tools{width:100%;gap:0;}
+    #cfDock .cf-tool{flex:1;min-width:0;font-size:10px;padding:2px 0;}
+    #cfDock .cf-ico{font-size:15px;}
+  }
   .cf-modal-mask{position:fixed;inset:0;background:rgba(20,28,45,.45);z-index:9500;display:flex;align-items:center;justify-content:center;}
   .cf-modal{background:#fff;border-radius:12px;max-width:620px;width:92%;max-height:80vh;overflow:auto;padding:20px;}
   .cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;} .cf-stat{background:#f0f3fb;border-radius:6px;padding:6px 10px;font-size:13px;}
