@@ -54,6 +54,9 @@ python -m py_compile scripts/archive_to_github.py   # 预期：无输出，退�
 # 3. 纯函数离线验证台
 node tests/verify.js             # 预期：41 PASS / 0 FAIL，退出码 0
 
+# 3b. v1.0 五类功能回归检查（任务 B：不破坏原功能）
+node tests/regression.js         # 预期：36 PASS / 0 FAIL，退出码 0
+
 # 4. 生成样例数据包
 node tests/make_sample_packet.js # 预期：8 个文件，行数 {attendance:4, danmaku:2, questions:2, answers:6, rollcall:4, duplicates:0}
 
@@ -62,8 +65,11 @@ python scripts/archive_to_github.py --packet-dir ./sample-data --dry-run
 # 预期：[PACKET] … 8 个文件 / [PENDING] … 已入队 / [DRY-RUN] commit message；退出码 0
 
 # 6. 校验拒绝测试（坏包含 display_name）
+# 临时目录 tests/bad-data 已在清理时删除，重跑前先重建：
+python -c "import json,glob,os; f=glob.glob('sample-data/*.packet.json')[0]; d=json.load(open(f,encoding='utf-8')); d['files']['answers.csv']=d['files']['answers.csv'].replace('alias_hash','display_name',1); os.makedirs('tests/bad-data',exist_ok=True); json.dump(d,open('tests/bad-data/bad.packet.json','w',encoding='utf-8'),ensure_ascii=False)"
 python scripts/archive_to_github.py --packet-dir ./tests/bad-data --dry-run
 # 预期：[VALIDATION ERROR] 含禁止字段 display_name；退出码 3
+# 当时的实测输出保存在 tests/script-validation-output.txt（临时目录已清理）
 
 # 7. 真实提交（需令牌，联网）
 GH_TOKEN=<你的 fine-grained token> python scripts/archive_to_github.py --packet-dir ./sample-data
@@ -74,6 +80,32 @@ GH_TOKEN=<token> python scripts/archive_to_github.py --flush
 ```
 
 实际运行输出已保存在 `05-实施成果/tests/*.txt`。
+
+### Git 版本记录（任务 C · 提交证据）
+
+- 仓库初始化：`git init`（作业根目录原本非 Git 仓库）。
+- 本地身份：`user.name=ClassFlow ISAD`，`user.email=classflow-isad@example.com`（仅仓库级配置）。
+- `.gitignore`：排除 `__pycache__/`、`*.py[cod]`、`.env`、`*.token`、`token.txt`、`secrets.json` 等凭据与环境文件，令牌零入库。
+- 首次语义化提交：`f073a20 feat(classflow): 实现课堂数据仓采集脱敏导出与公平性统计`
+  - 一次提交纳入 21 个文件（4 份设计文档、两份改造源文件、脚本、说明、验证输出与样例包），6137 行新增。
+  - 提交前全局扫描：源码无明文口令、无硬编码令牌；暂存区无凭据文件。
+- 最新提交：`8761716 docs(evidence): 校准截图指引命名与 Windows 命令，与实际交付文件对齐`
+- 复现命令：`git log --oneline` → 共 11 条语义化提交（完整清单如下）。
+- 完整提交清单（`git log --oneline`，由新到旧）：
+
+  | 哈希 | 提交信息 | 类别 |
+  |---|---|---|
+  | `8761716` | docs(evidence): 校准截图指引命名与 Windows 命令 | 文档 |
+  | `0b9c995` | style(ui): 悬浮条按钮改为纯文字，去除重复单字图标 | 样式 |
+  | `4a1537d` | fix(evidence): 修复 375px 窄屏悬浮条竖排换行 | 修复 |
+  | `b7a783b` | sync: 根目录 classflow.js 同步取证导出 | 同步 |
+  | `0a7d857` | refactor(evidence): 统计弹窗改一键取证，悬浮条挪至右下角 | 重构 |
+  | `17ab906` | docs: 同步根目录截图指引 | 文档 |
+  | `dc817e7` | test(evidence): 增加宿主页面与模拟云端 | 测试 |
+  | `6276ccc` | docs(changelog): 补充回归命令与 Git 证据链 | 文档 |
+  | `5cd2496` | test(evidence): 五类功能回归脚本与截图指引 | 测试 |
+  | `681d61d` | docs(changelog): 补充 Git 证据与入仓规范 | 文档 |
+  | `f073a20` | feat(classflow): 数据仓采集脱敏导出与公平性统计 | 功能 |
 
 ### 过程化课堂数据入仓规范（任务 C 必答）
 
