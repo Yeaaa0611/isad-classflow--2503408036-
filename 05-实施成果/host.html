@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISAD 数字教材 · ClassFlow 宿主页面（取证用）</title>
+<style>
+  /* ---------- 模拟「数字教材页面」的正文 ---------- */
+  body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#222;background:#f7f8fc;}
+  .textbook{max-width:900px;margin:0 auto;padding:36px 24px 140px;}
+  .textbook h1{font-size:26px;border-bottom:3px solid #4f6ef7;padding-bottom:10px;}
+  .textbook h2{font-size:19px;margin-top:32px;}
+  .textbook p{line-height:1.9;color:#444;}
+  .tip{background:#eef3ff;border-left:4px solid #4f6ef7;padding:12px 16px;border-radius:6px;color:#335;}
+
+  /* ---------- ClassFlow 悬浮条与弹窗样式（取自 style.css 的 ClassFlow 段，取证用最小集） ---------- */
+  #cfDock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;
+    background:#fff;border:1px solid #dfe4ee;border-radius:32px;padding:7px 12px;
+    box-shadow:0 6px 24px rgba(30,50,90,.18);z-index:9000;}
+  #cfDock .cf-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-width:48px;min-height:44px;background:none;border:0;font-size:11px;color:#445;cursor:pointer;border-radius:8px;}
+  #cfDock .cf-tool:hover{background:#f0f3fb;}
+  #cfDock .cf-ico{font-size:18px;line-height:1.2;}
+  .cf-mask{position:fixed;inset:0;background:rgba(20,28,45,.5);z-index:9500;display:flex;align-items:center;justify-content:center;}
+  .cf-modal{background:#fff;border-radius:14px;max-width:640px;width:94%;max-height:82vh;overflow:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;}
+  .cf-modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eef1f7;font-size:17px;font-weight:bold;}
+  .cf-modal-body{padding:18px 20px;overflow:auto;}
+  .cf-modal-foot{padding:14px 20px;border-top:1px solid #eef1f7;display:flex;gap:8px;justify-content:flex-end;}
+  .cf-close{background:none;border:0;font-size:20px;cursor:pointer;color:#889;}
+  .cf-btn{background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  .cf-btn.ghost{background:#eef1fa;color:#334;}
+  .cf-field{display:block;margin:12px 0;}
+  .cf-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+  .cf-field input,.cf-field textarea,.cf-field select{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:6px;padding:8px;font-size:13px;font-family:inherit;}
+  .cf-sub{color:#778;font-size:12px;line-height:1.7;}
+  .cf-h4{font-size:15px;margin:18px 0 6px;}
+  .cf-badge{display:inline-block;background:#4f6ef7;color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;}
+  .cf-badge.teacher{background:#e67e22;}
+  .cf-live-head{font-size:14px;margin-bottom:10px;}
+  .cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
+  .cf-stat{background:#f0f3fb;border-radius:6px;padding:7px 11px;font-size:13px;}
+  .cf-empty{padding:22px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:8px;}
+  .cf-live-list{margin-top:8px;}
+  .cf-dm-row,.cf-q-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #eef1f7;font-size:13px;}
+  .cf-dm-nick{color:#4f6ef7;font-weight:bold;}
+  .cf-dm-hide{margin-left:auto;background:#fee;color:#c0392b;border:0;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px;}
+  .cf-q-row b{display:block;width:100%;}
+  .cf-q-row .cf-sub{flex:1;}
+  #cfToast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;
+    padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;}
+  /* 取证辅助条 */
+  .evhelp{position:fixed;right:16px;top:16px;background:#fff;border:1px solid #dfe4ee;border-radius:10px;
+    padding:12px 14px;z-index:8000;box-shadow:0 4px 16px rgba(30,50,90,.1);font-size:12px;max-width:230px;}
+  .evhelp h3{margin:0 0 8px;font-size:13px;}
+  .evhelp button{display:block;width:100%;margin:5px 0;background:#4f6ef7;color:#fff;border:0;border-radius:5px;padding:6px;cursor:pointer;font-size:12px;}
+  .evhelp button.alt{background:#eef1fa;color:#334;}
+</style>
+</head>
+<body>
+
+<!-- 模拟数字教材正文 -->
+<div class="textbook">
+  <h1>第 1 章 信息系统分析与设计导论</h1>
+  <p class="tip">本页为取证用宿主页面：模拟原静态数字教材站点，底部加载了 ClassFlow 悬浮条。请按右上角「取证辅助」步骤操作并截图。</p>
+  <h2>1.1 信息系统的生命周期</h2>
+  <p>信息系统从规划、分析、设计、实施到运行维护，是一个完整的生命周期。课堂互动环节中，教师可通过底部悬浮条发布随堂题、收集作答并查看实时统计。</p>
+  <h2>1.2 课堂互动与数据沉淀</h2>
+  <p>课堂产生的数据经脱敏后沉淀到课程仓库，实现可追溯与版本化管理。学生作答、弹幕与考勤均以假名或哈希掩码形式归档。</p>
+  <p style="color:#99a;margin-top:40px">（正文区域用于模拟真实数字教材页面，滚动到底部可见 ClassFlow 悬浮条。）</p>
+</div>
+
+<!-- 取证辅助条（仅本页有，非交付系统） -->
+<div class="evhelp">
+  <h3>取证辅助（仅本页）</h3>
+  <button onclick="window.MockCloud.clearAnswers()">① 清空答卷 → 截空状态</button>
+  <button onclick="window.MockCloud.seedAnswers()">② 灌入10份答卷 → 截有数据</button>
+  <button class="alt" onclick="location.reload()">③ 刷新重置</button>
+  <p class="cf-sub" style="margin:8px 0 0">步骤：底部点「互动」→ 身份选教师 → 填昵称与课堂码 → 进入 → 在"已发布题目"点「答题统计」。</p>
+</div>
+
+<!-- 关键：先加载 mock 云端，再加载真实改造后的 classflow.js -->
+<script src="mock-cloud.js"></script>
+<script src="classflow.js"></script>
+</body>
+</html>
