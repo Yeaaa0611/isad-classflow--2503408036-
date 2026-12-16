@@ -543,12 +543,12 @@
     dock.setAttribute("aria-label", "ClassFlow 课堂工具");
     dock.innerHTML =
       '<div class="cf-tools" id="cfTools" hidden>' +
-        '<button type="button" class="cf-tool" data-cf="roster"><span class="cf-ico">名</span><span>名单</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="live"><span class="cf-ico">互</span><span>互动</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="danmaku" aria-pressed="false"><span class="cf-ico">弹</span><span>弹幕</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="practice"><span class="cf-ico">练</span><span>练习</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="export" title="上传到线上仓库（GitHub）"><span class="cf-ico">云</span><span>上传</span></button>' +
-        '<button type="button" class="cf-tool" data-cf="archive" title="导出课堂数据仓数据包（脱敏 JSON，交脚本提交）"><span class="cf-ico">仓</span><span>归档</span></button>' +
+        '<button type="button" class="cf-tool" data-cf="roster">名单</button>' +
+        '<button type="button" class="cf-tool" data-cf="live">互动</button>' +
+        '<button type="button" class="cf-tool" data-cf="danmaku" aria-pressed="false">弹幕</button>' +
+        '<button type="button" class="cf-tool" data-cf="practice">练习</button>' +
+        '<button type="button" class="cf-tool" data-cf="export" title="上传到线上仓库（GitHub）">上传</button>' +
+        '<button type="button" class="cf-tool" data-cf="archive" title="导出课堂数据仓数据包（脱敏 JSON，交脚本提交）">归档</button>' +
       '</div>' +
       '<button type="button" class="cf-toggle" id="cfToggle" aria-expanded="false" aria-controls="cfTools" aria-label="展开 ClassFlow 课堂工具">' +
         '<span class="cf-mark">CF</span><span class="cf-name">ClassFlow</span><span class="cf-arrow" aria-hidden="true">›</span>' +
