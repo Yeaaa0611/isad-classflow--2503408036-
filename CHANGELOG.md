@@ -75,6 +75,16 @@ GH_TOKEN=<token> python scripts/archive_to_github.py --flush
 
 实际运行输出已保存在 `05-实施成果/tests/*.txt`。
 
+### Git 版本记录（任务 C · 提交证据）
+
+- 仓库初始化：`git init`（作业根目录原本非 Git 仓库）。
+- 本地身份：`user.name=ClassFlow ISAD`，`user.email=classflow-isad@example.com`（仅仓库级配置）。
+- `.gitignore`：排除 `__pycache__/`、`*.py[cod]`、`.env`、`*.token`、`token.txt`、`secrets.json` 等凭据与环境文件，令牌零入库。
+- 语义化提交：`f073a20 feat(classflow): 实现课堂数据仓采集脱敏导出与公平性统计`
+  - 一次提交纳入 21 个文件（4 份设计文档、两份改造源文件、脚本、说明、验证输出与样例包），6137 行新增。
+  - 提交前全局扫描：源码无明文口令、无硬编码令牌；暂存区无凭据文件。
+- 复现命令：`git log --oneline -1` → `f073a20 feat(classflow): …`
+
 ### 过程化课堂数据入仓规范（任务 C 必答）
 
 **路径**：`data/classroom/<学期>/<课时ID>/`，本期实例 `data/classroom/2026-w15/ISAD-2026w15-01/`。
