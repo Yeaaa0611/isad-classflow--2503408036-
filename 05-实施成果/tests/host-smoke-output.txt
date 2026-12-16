@@ -26,4 +26,10 @@
   [PASS] 清空后 total = 0
   [PASS] 空状态提示存在
 
-=== 冒烟结果：15 PASS / 0 FAIL ===
+=== 7. 一键取证按钮链路（host.html doStats）===
+  [PASS] window.ClassFlow.showStats 已导出
+  [PASS] 按钮②灌入后答卷=10
+  [PASS] 按钮①清空后答卷=0
+  [PASS] showStats(101) 调用不抛异常
+
+=== 冒烟结果：19 PASS / 0 FAIL ===

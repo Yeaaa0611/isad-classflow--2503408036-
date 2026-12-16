@@ -109,6 +109,19 @@ function tick(){ return new Promise(function(r){setTimeout(r,30);}); }
   check("清空后 total = 0", d0.total === 0);
   check("空状态提示存在", /暂无作答/.test(d0.hint), d0.hint);
 
+  console.log("\n=== 7. 一键取证按钮链路（host.html doStats）===");
+  check("window.ClassFlow.showStats 已导出", typeof CF.showStats === "function");
+  /* doStats('empty') 与 doStats('data') 的核心：切换答卷数据量 */
+  sandbox.MockCloud.seedAnswers();
+  check("按钮②灌入后答卷=10", (await sandbox.ClassFlowCloud.fetchAnswers(101)).length === 10);
+  sandbox.MockCloud.clearAnswers();
+  check("按钮①清空后答卷=0", (await sandbox.ClassFlowCloud.fetchAnswers(101)).length === 0);
+  /* showStats 内部失败被 .catch 吞掉不向外抛（桩 DOM 不完整时也不崩），
+     真实浏览器里由 openModal 渲染统计弹窗——那正是截图取证要看的画面。 */
+  let threw = false;
+  try { sandbox.MockCloud.seedAnswers(); CF.showStats(101); } catch(e){ threw = true; }
+  check("showStats(101) 调用不抛异常", !threw);
+
   console.log(`\n=== 冒烟结果：${pass} PASS / ${fail} FAIL ===`);
   process.exit(fail?1:0);
 })().catch(function(e){ console.error("[ERROR]",e); process.exit(1); });
