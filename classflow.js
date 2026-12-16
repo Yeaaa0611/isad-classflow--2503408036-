@@ -1571,6 +1571,8 @@
     reproducibleRollCall: reproducibleRollCall,
     detectDuplicates: detectDuplicates,
     collectClassData: collectClassData,
+    /* 供本地取证页一键打开真实统计弹窗（host.html 两个截图按钮调用） */
+    showStats: showStats,
     setLessonId: function(v){ state.archive.lessonId = v; }
   };
 })();
