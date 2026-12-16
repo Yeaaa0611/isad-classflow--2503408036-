@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信息系统分析与设计 · 课堂演示</title>
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#243;background:#f5f7fb;line-height:1.75;}
+  .topbar{background:#1f2d4d;color:#fff;padding:14px 30px;font-size:15px;display:flex;justify-content:space-between;align-items:center;}
+  .topbar b{font-size:17px;} .topbar span{font-size:12px;opacity:.75;}
+  .layout{max-width:1080px;margin:0 auto;padding:26px 22px 140px;display:grid;grid-template-columns:200px 1fr;gap:26px;}
+  nav{background:#fff;border:1px solid #e3e8f2;border-radius:12px;padding:16px 12px;height:max-content;position:sticky;top:20px;}
+  nav a{display:block;padding:9px 12px;color:#456;text-decoration:none;border-radius:7px;font-size:14px;}
+  nav a.active,nav a:hover{background:#eef2ff;color:#3454d1;font-weight:bold;}
+  main{background:#fff;border:1px solid #e3e8f2;border-radius:12px;padding:30px 34px;}
+  h1{font-size:26px;margin:0 0 4px;} h2{font-size:19px;margin:26px 0 8px;border-left:4px solid #4f6ef7;padding-left:10px;}
+  .meta{color:#889;font-size:13px;margin-bottom:22px;}
+  p{font-size:15px;color:#334;} .kw{background:#fff3d6;padding:1px 5px;border-radius:4px;}
+  .box{background:#f7f9ff;border:1px solid #e3e9f7;border-radius:9px;padding:14px 18px;margin:14px 0;font-size:14px;}
+  /* 教学工具卡片 */
+  .toolbox{background:linear-gradient(135deg,#f0f4ff,#fafbff);border:1px solid #d8e0f5;border-radius:12px;padding:20px 22px;margin-top:28px;}
+  .toolbox h3{margin:0 0 4px;font-size:17px;} .toolbox .tip{color:#678;font-size:13px;margin-bottom:14px;}
+  .tbtn{background:#4f6ef7;color:#fff;border:0;border-radius:8px;padding:11px 16px;font-size:14px;cursor:pointer;margin:5px 6px 5px 0;}
+  .tbtn:hover{background:#3d5ae0;} .tbtn.alt{background:#eef1fa;color:#334;}
+  .result{background:#fff;border:1px dashed #c7d0e4;border-radius:8px;padding:12px 16px;margin-top:12px;font-size:13px;min-height:44px;color:#445;white-space:pre-wrap;}
+  code{background:#eef1f7;padding:1px 5px;border-radius:4px;font-size:12px;}
+
+  /* ClassFlow 悬浮条（右下角，classflow.js 注入的 DOM 依赖这些样式） */
+  #cfDock{position:fixed;right:16px;bottom:16px;display:flex;gap:2px;background:#fff;
+    border:1px solid #dfe4ee;border-radius:26px;padding:5px 8px;box-shadow:0 4px 16px rgba(30,50,90,.16);z-index:9000;}
+  #cfDock .cf-toggle{display:none;}
+  #cfDock .cf-tools{display:flex;gap:2px;}
+  #cfDock .cf-tool{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:36px;
+    padding:6px 10px;background:none;border:0;font-size:13px;color:#415;cursor:pointer;border-radius:16px;white-space:nowrap;}
+  #cfDock .cf-tool:hover{background:#eef2ff;color:#3454d1;}
+
+  /* 弹窗样式（classflow.js 真实渲染） */
+  .cf-mask{position:fixed;inset:0;background:rgba(20,28,45,.5);z-index:9500;display:flex;align-items:center;justify-content:center;}
+  .cf-modal{background:#fff;border-radius:14px;max-width:660px;width:94%;max-height:84vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;}
+  .cf-modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eef1f7;font-size:17px;font-weight:bold;}
+  .cf-modal-body{padding:18px 20px;overflow:auto;} .cf-modal-foot{padding:14px 20px;border-top:1px solid #eef1f7;display:flex;gap:8px;justify-content:flex-end;}
+  .cf-modal-close{background:none;border:0;font-size:22px;cursor:pointer;color:#889;}
+  .cf-btn{background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  .cf-btn.ghost{background:#eef1fa;color:#334;}
+  .cf-field{display:block;margin:12px 0;} .cf-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+  .cf-field input,.cf-field textarea,.cf-field select{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:6px;padding:8px;font-size:13px;font-family:inherit;}
+  .cf-sub{color:#778;font-size:12px;line-height:1.7;} .cf-h4{font-size:15px;margin:18px 0 6px;}
+  .cf-badge{display:inline-block;background:#4f6ef7;color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;}
+  .cf-badge.teacher{background:#e67e22;} .cf-live-head{font-size:14px;margin-bottom:10px;}
+  .cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;} .cf-stat{background:#f0f3fb;border-radius:6px;padding:7px 11px;font-size:13px;}
+  .cf-empty{padding:22px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:8px;}
+  .cf-live-list{margin-top:8px;} .cf-dm-row,.cf-q-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #eef1f7;font-size:13px;}
+  .cf-dm-nick{color:#4f6ef7;font-weight:bold;} .cf-dm-hide{margin-left:auto;background:#fee;color:#c0392b;border:0;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px;}
+  .cf-q-row b{display:block;width:100%;} .cf-q-row .cf-sub{flex:1;}
+  #cfToast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;}
+  /* 练习入口：演示页自带样式（原站点 CSS 不随交付包提供），一行一张卡片 + 楷体 */
+  .cf-practice-grid{display:flex;flex-direction:column;gap:10px;}
+  .cf-practice-card{display:block;font-family:"KaiTi","STKaiti","楷体",serif;font-size:15px;
+    background:#f7f9ff;border:1px solid #d8e0f5;border-radius:9px;padding:11px 15px;color:#243;text-decoration:none;}
+  .cf-practice-card b{display:inline-block;min-width:78px;color:#3454d1;font-weight:bold;}
+  .cf-practice-card:hover{background:#eef2ff;border-color:#b9c6ef;}
+  .cf-practice-note{font-family:"KaiTi","STKaiti","楷体",serif;font-size:15px;line-height:1.9;color:#334;}
+  @media(max-width:720px){.layout{grid-template-columns:1fr;}nav{display:none;}main{padding:22px 18px;}}
+</style>
+</head>
+<body>
+<div class="topbar"><b>信息系统分析与设计 · 数字教材</b><span>ClassFlow 课堂互动 · 教学演示环境</span></div>
+<div class="layout">
+  <nav>
+    <a href="#s31" class="active">3.1 可行性研究</a>
+    <a href="#s32">3.2 需求分析</a>
+    <a href="#s33">3.3 系统设计</a>
+    <a href="#s34">3.4 系统实施</a>
+    <a href="#s35">3.5 系统测试</a>
+    <a href="#interaction">课堂互动 →</a>
+  </nav>
+  <main>
+    <div class="meta">课程：信息系统分析与设计　|　授课班级：ISAD 2026　|　本节配套课堂互动演示</div>
+
+    <h2 id="s31">3.1 可行性研究</h2>
+    <p>可行性研究回答"这个项目值不值得做、能不能做"。通常从<span class="kw">技术可行性</span>、<span class="kw">经济可行性</span>、<span class="kw">操作可行性</span>与<span class="kw">法律/隐私可行性</span>四个维度展开。本课程的课堂互动系统即以这四维框架进行分析。</p>
+    <div class="box">课堂数据仓方案在技术上采用原生 JS + GitHub Contents API，经济上使用免费私有仓库，操作上教师只需点一次"归档"，隐私上遵循最小必要原则、进仓库前统一脱敏。</div>
+
+    <h2 id="s32">3.2 需求分析</h2>
+    <p>需求分析把现实问题转化为可验证的软件需求。功能需求描述系统"做什么"，非功能需求约束"做得如何"，例如提交延迟、解析耗时、凭据不明文出现在前端源码等都可度量。</p>
+    <div class="box">本期把需求拆成 FR-01～22 与 NFR-01～12：功能侧覆盖名单、考勤、弹幕、题目、答卷、归档；非功能侧约束同步延迟 ≤2 秒、脱敏、令牌不入库、点名可复现。每项需求都能在设计和测试中找到对应编号。</div>
+
+    <h2 id="s33">3.3 系统设计</h2>
+    <p>系统采用<span class="kw">静态站点 + 云端互动库 + 独立归档脚本</span>三通道结构。网页端只负责采集、脱敏、导出数据包；提交到 GitHub 的职责拆到独立 Python 脚本，令牌只存在脚本环境，不进浏览器、不进仓库。</p>
+    <div class="box">信任边界 B1–B4：浏览器↔云端、脚本↔GitHub API、进仓前脱敏、公平性结果入仓。方向 2 的三项机制（可复现点名、重复作答识别、正确率/难度分析）全部复用已脱敏的归档数据，不另建服务。</div>
+
+    <h2 id="s34">3.4 系统实施</h2>
+    <p>交付三件套：<code>docs/仓库数据规范.md</code>（字段口径/路径/评分规则）+ 脱敏数据包（JSON/CSV）+ <code>scripts/archive_to_github.py</code>（GET sha → PUT 带 sha 条件更新；409 重取 sha 再试一次；仍失败写 <code>pending/</code> 下次优先 flush）。</p>
+    <div class="box">网页端新增 <code>collectClassData / sanitize* / toCsv / exportPacket</code> 完成聚合与白名单脱敏；云端去掉明文教师口令，改一次性课堂码 + 会话令牌。下方悬浮条六个按钮中，"名单/互动/弹幕/练习"是原系统功能，"上传/归档"是本次新增。</div>
+
+    <h2 id="s35">3.5 系统测试</h2>
+    <p>共四组自动化脚本：<code>verify.js</code> 41 项、<code>regression.js</code> 36 项、<code>host_smoke.js</code> 19 项、<code>demo_smoke.js</code> 12 项，合计 108 项断言全部通过；截图证据 S1–S9 覆盖导入、考勤、互动、统计、归档与提交。</p>
+    <div class="box">方向 2 的三组量化证据：点名同种子两次抽取差异 = 0；重复/代答识别 10/10；正确率与手工复算误差 = 0。坏数据包与离线降级场景也有专门回归用例。</div>
+
+    <div class="toolbox" id="interaction">
+      <h3>课堂互动 · 功能演示</h3>
+      <div class="tip">下列按钮调用的是交付源码 <code>classflow.js</code> 的真实函数；右下角悬浮条为原系统五大功能 + 本次新增的"归档"。</div>
+      <button class="tbtn" onclick="demoRollCall()">① 可复现随机点名</button>
+      <button class="tbtn" onclick="demoStats()">② 答题统计（正确率/难度）</button>
+      <button class="tbtn alt" onclick="demoEmptyStats()">③ 统计空状态</button>
+      <div class="result" id="demoResult">点击上方按钮，结果在此显示。</div>
+    </div>
+  </main>
+</div>
+
+<script src="demo-cloud.js"></script>
+<script src="classflow.js"></script>
+<script>
+/* 左侧目录点击高亮 */
+(function(){
+  var links = document.querySelectorAll("nav a");
+  for(var i=0;i<links.length;i++){
+    links[i].addEventListener("click", function(){
+      for(var j=0;j<links.length;j++) links[j].classList.remove("active");
+      this.classList.add("active");
+    });
+  }
+})();
+
+/* 演示页初始化：预置一份 8 人名单与固定课时号（保证点名可复现） */
+(function(){
+  var roster = {
+    "学生": [
+      {学号:"20260001", 姓名:"张雨", 状态:"正常"}, {学号:"20260002", 姓名:"李明", 状态:"正常"},
+      {学号:"20260003", 姓名:"王芳", 状态:"请假"}, {学号:"20260004", 姓名:"赵磊", 状态:"正常"},
+      {学号:"20260005", 姓名:"陈静", 状态:"正常"}, {学号:"20260006", 姓名:"刘洋", 状态:"迟到"},
+      {学号:"20260007", 姓名:"周敏", 状态:"正常"}, {学号:"20260008", 姓名:"吴昊", 状态:"正常"}
+    ]
+  };
+  window.ClassFlow.setRoster(roster);
+  window.ClassFlow.setLessonId("ISAD-2026W15-01");
+})();
+
+function showResult(s){ document.getElementById("demoResult").textContent = s; }
+
+/* ① 可复现点名：连点两次结果应完全一致 */
+function demoRollCall(){
+  var CF = window.ClassFlow;
+  var roster = CF.getRoster()["学生"];
+  var a = CF.reproducibleRollCall("ISAD-2026W15-01", roster);
+  var b = CF.reproducibleRollCall("ISAD-2026W15-01", roster);
+  var same = JSON.stringify(a.sequence) === JSON.stringify(b.sequence);
+  showResult("种子：" + a.seed.slice(0, 28) + "…\n" +
+    "点名顺序：" + a.sequence.map(function(x){return x.alias;}).join(" → ") + "\n" +
+    "连续两次结果一致：" + (same ? "是（差异 0，可复现 ✓）" : "否"));
+}
+
+/* ② 答题统计：真实 showStats 弹窗，预置 10 份答卷（正确率 60%） */
+function demoStats(){
+  window.DemoCloud.seedAnswers();
+  window.ClassFlow.showStats(101);
+  showResult("已打开真实统计弹窗：选项占比 + 正确率 60% + 难度系数 0.60 + 学情提示。");
+}
+
+/* ③ 空状态：清空答卷后打开统计 */
+function demoEmptyStats(){
+  window.DemoCloud.clearAnswers();
+  window.ClassFlow.showStats(101);
+  showResult("已打开统计弹窗（无作答）：显示友好空状态，不报错。演示后点②可恢复数据。");
+}
+
+/* 悬浮条六个按钮改为跳转到对应独立演示页（不在弹窗里挤在一起） */
+(function(){
+  var MAP = {
+    roster:"roster.html", live:"live.html", danmaku:"danmaku.html",
+    practice:"practice.html", "export":"export.html", archive:"archive.html"
+  };
+  document.addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest('#cfDock .cf-tool') : null;
+    if(!btn) return;
+    var target = MAP[btn.getAttribute("data-cf")];
+    if(!target) return;
+    e.preventDefault(); e.stopPropagation();
+    location.href = target;
+  }, true);
+})();
+
+/* 练习入口：点击卡片打开本地镜像的教材章节页（原站点已完整下载到 教材站点/，离线可用） */
+(function(){
+  document.addEventListener("click", function(e){
+    var a = e.target.closest ? e.target.closest(".cf-practice-card") : null;
+    if(!a) return;
+    e.preventDefault();
+    var href = a.getAttribute("href") || "";
+    var parts = href.split("/");
+    var file = parts[parts.length - 1] || "index.html";
+    try { file = decodeURIComponent(file); } catch(err){}
+    window.open("教材站点/html教材/" + file, "_blank");
+  }, true);
+})();
+</script>
+</body>
+</html>

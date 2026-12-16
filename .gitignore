@@ -12,3 +12,7 @@ secrets.json
 # 编辑器 / 系统文件
 .DS_Store
 Thumbs.db
+
+# 演示辅助：教材站点镜像（98MB，仅本地离线演示用）与测试输出
+05-实施成果/教材站点/
+05-实施成果/tests/demo-smoke-output.txt

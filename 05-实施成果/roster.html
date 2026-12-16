@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>名单管理 · ClassFlow 课堂工具</title>
+<link rel="stylesheet" href="pages.css">
+<style>
+  .steps{counter-reset:s;list-style:none;padding:0;}
+  .steps li{counter-increment:s;position:relative;padding-left:34px;margin:10px 0;font-size:14px;}
+  .steps li:before{content:counter(s);position:absolute;left:0;top:1px;width:22px;height:22px;background:#4f6ef7;color:#fff;border-radius:50%;text-align:center;line-height:22px;font-size:12px;}
+</style>
+</head>
+<body>
+<div class="topbar"><b>ClassFlow · 课堂工具</b><span class="rt">课时 ISAD-2026W15-01　·　名单管理（原系统功能）</span></div>
+<div class="subnav" id="subnav"></div>
+<div class="layout">
+  <div class="panel">
+    <h1>名单管理</h1>
+    <div class="meta">对应悬浮条「名单」按钮　·　FR-01/02/03 名单导入、校验与考勤</div>
+    <p>这是原系统就有的基础功能：把班级名单导进来，校验格式是否正确，然后给每个学生标记考勤状态，存在本机。下面是本演示预置的 8 人名单及考勤标记。</p>
+  </div>
+
+  <div class="panel">
+    <h2>考勤标记（六态）</h2>
+    <div class="grid3">
+      <div class="card"><b>正常 / 到</b>正常出勤</div>
+      <div class="card"><b>迟到</b>晚到课堂</div>
+      <div class="card"><b>请假</b>事先请假</div>
+      <div class="card"><b>缺席</b>未到课堂</div>
+      <div class="card"><b>早退</b>提前离开</div>
+      <div class="card"><b>其他</b>自定义备注</div>
+    </div>
+    <div id="rosterTable"></div>
+    <p class="muted">表格中"进仓假名 / 学号掩码"两列是本次改进新增的脱敏视图——原始姓名和学号不会写进 GitHub 仓库。</p>
+  </div>
+
+  <div class="panel">
+    <h2>名单导入流程</h2>
+    <ol class="steps">
+      <li>粘贴文本或上传 CSV / Excel / JSON 名单</li>
+      <li>识别列并做映射预览（学号、姓名等列对应）</li>
+      <li>校验格式，逐行给出错误清单（行号 + 原因）</li>
+      <li>确认后保存，进入考勤标记，结果存本机 localStorage</li>
+    </ol>
+    <button class="btn" onclick="showRosterModal()">打开真实名单弹窗</button>
+    <button class="btn alt" onclick="location.href='archive.html'">查看这些数据如何脱敏归档 →</button>
+    <div class="result" id="result">点击上方按钮查看效果。</div>
+  </div>
+</div>
+<script src="demo-cloud.js"></script>
+<script src="classflow.js"></script>
+<script src="pages.js"></script>
+<script src="pages-nav.js"></script>
+<script>
+(function(){
+  window.setActive("roster");
+  var rows = window.ClassFlow.getRoster()["学生"];
+  var safe = window.ClassFlow.sanitizeRoster(rows);
+  var html = '<table><thead><tr><th>姓名</th><th>学号</th><th>考勤状态</th><th>进仓假名</th><th>学号掩码</th></tr></thead><tbody>';
+  for(var i=0;i<rows.length;i++){
+    html += '<tr><td>'+rows[i].姓名+'</td><td>'+rows[i].学号+'</td><td>'+rows[i].状态+'</td><td>'+safe[i].alias+'</td><td>'+safe[i].sidMask+'</td></tr>';
+  }
+  document.getElementById("rosterTable").innerHTML = html + '</tbody></table>';
+  window.showRosterModal = function(){
+    var btn = document.querySelector('#cfDock [data-cf="roster"]');
+    if(btn) btn.click();
+    document.getElementById("result").textContent = "已打开真实名单弹窗（显示/编辑名单、考勤标记）。";
+  };
+})();
+</script>
+</body>
+</html>
