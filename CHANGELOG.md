@@ -54,6 +54,9 @@ python -m py_compile scripts/archive_to_github.py   # 预期：无输出，退�
 # 3. 纯函数离线验证台
 node tests/verify.js             # 预期：41 PASS / 0 FAIL，退出码 0
 
+# 3b. v1.0 五类功能回归检查（任务 B：不破坏原功能）
+node tests/regression.js         # 预期：36 PASS / 0 FAIL，退出码 0
+
 # 4. 生成样例数据包
 node tests/make_sample_packet.js # 预期：8 个文件，行数 {attendance:4, danmaku:2, questions:2, answers:6, rollcall:4, duplicates:0}
 
@@ -84,6 +87,7 @@ GH_TOKEN=<token> python scripts/archive_to_github.py --flush
   - 一次提交纳入 21 个文件（4 份设计文档、两份改造源文件、脚本、说明、验证输出与样例包），6137 行新增。
   - 提交前全局扫描：源码无明文口令、无硬编码令牌；暂存区无凭据文件。
 - 复现命令：`git log --oneline -1` → `f073a20 feat(classflow): …`
+- 后续补充提交：`681d61d docs(changelog)`（本文件补充）、`5cd2496 test(evidence)`（回归脚本与截图指引）。
 
 ### 过程化课堂数据入仓规范（任务 C 必答）
 
