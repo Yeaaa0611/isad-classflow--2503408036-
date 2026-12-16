@@ -1,0 +1,50 @@
+
+=== 回归 1：名单导入（解析 + 列映射）===
+  [PASS] CSV 表头识别
+  [PASS] CSV 数据行数 = 2
+  [PASS] 列映射：学号→0
+  [PASS] 列映射：姓名→1
+  [PASS] 列映射：专业→2
+  [PASS] 无表头 TSV 识别
+  [PASS] 无表头默认映射（序号/学号/姓名/专业）
+
+=== 回归 2：名单 JSON 导出（上传源数据）===
+  [PASS] 导出课程名保留
+  [PASS] 导出学生数 = 2
+  [PASS] 导出字段完整（含状态/备注）
+  [PASS] 原始名单保留明文学号姓名（导出功能未破坏）
+
+=== 回归 3：考勤状态枚举（六态保持）===
+  [PASS] 状态码保留：正常
+  [PASS] 状态码保留：请假
+  [PASS] 状态码保留：缺勤
+  [PASS] 状态码保留：迟到
+  [PASS] 状态码保留：早退
+  [PASS] 状态码保留：其他
+
+=== 回归 4：五类功能函数定义仍存在 ===
+  [PASS] 名单导入 函数/逻辑未删除
+  [PASS] 考勤渲染 函数/逻辑未删除
+  [PASS] 上传 函数/逻辑未删除
+  [PASS] 弹幕 函数/逻辑未删除
+  [PASS] 练习 函数/逻辑未删除
+
+=== 回归 5：悬浮条五类按钮绑定未丢失 ===
+  [PASS] 名单按钮 存在
+  [PASS] 互动按钮 存在
+  [PASS] 弹幕按钮 存在
+  [PASS] 练习按钮 存在
+  [PASS] 上传按钮 存在
+  [PASS] 名单分支 事件绑定存在
+  [PASS] 上传分支 事件绑定存在
+  [PASS] 弹幕分支 事件绑定存在
+  [PASS] 练习分支 事件绑定存在
+
+=== 回归 6：新增功能未挤掉原导出接口 ===
+  [PASS] window.ClassFlow.parseText 保留
+  [PASS] window.ClassFlow.guessMapping 保留
+  [PASS] window.ClassFlow.rosterJson 保留
+  [PASS] window.ClassFlow.getRoster 保留
+  [PASS] window.ClassFlow.setRoster 保留
+
+=== 回归结果：36 PASS / 0 FAIL ===
