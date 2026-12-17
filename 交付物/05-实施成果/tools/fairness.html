@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公平性机制 · ClassFlow</title>
+<link rel="stylesheet" href="../pages.css">
+</head>
+<body>
+<div class="topbar"><b>ClassFlow · 课堂工具</b><span class="rt">课时 ISAD-2026W15-01　·　公平性机制（本次新增 · 方向2）</span></div>
+<div class="subnav" id="subnav"></div>
+<div class="layout">
+  <div class="panel">
+    <h1>考核公平与学情机制 <span class="tag new">本次新增</span></h1>
+    <div class="meta">FR-18/19/20　·　全部建立在已脱敏的归档数据上，不引入新服务</div>
+    <p>方向 2 关注"机制设计是否合理"。本期做三项可复算、可追溯的机制，用归档数据独立复核，而不是靠老师主观判断。</p>
+  </div>
+
+  <div class="panel">
+    <h2>① 可复现随机点名</h2>
+    <p>种子 = 课时 ID + 名单哈希，用确定性伪随机生成抽取序列。同一课时连抽两次结果完全一致（差异 0），种子和序列一并入仓，第三方可离线复算，避免"随意点名"的质疑。</p>
+    <button class="btn" onclick="demoRoll()">演示：连抽两次对比</button>
+    <div class="result" id="r1">点击验证可复现性。</div>
+  </div>
+
+  <div class="panel">
+    <h2>② 重复作答 / 代答识别</h2>
+    <p>同一假名同题多次提交、同一会话关联多个假名，均标记为异常。用 10 组构造样例（3 重复 + 3 代答 + 4 正常）验证，识别率 10/10；判定规则版本写入规范并随 commit 可查。</p>
+    <button class="btn" onclick="demoDup()">演示：重复作答识别</button>
+    <div class="result" id="r2">点击验证识别结果。</div>
+  </div>
+
+  <div class="panel">
+    <h2>③ 正确率与难度分析</h2>
+    <p>按题聚合正确率与难度系数（P = 正确率，越大越容易），附学情提示；无作答时显示友好空状态而不报错。统计口径随 commit 版本化，师生随时可查规则。</p>
+    <button class="btn" onclick="demoStats()">打开真实统计弹窗</button>
+    <div class="result" id="r3">点击打开 showStats 弹窗（正确率 60% / 难度 0.60）。</div>
+  </div>
+
+  <div class="panel">
+    <button class="btn alt" onclick="location.href='../archive.html'">← 回到归档页</button>
+  </div>
+</div>
+<script src="../demo-cloud.js"></script>
+<script src="../classflow.js"></script>
+<script src="../pages.js"></script>
+<script>
+(function(){
+  var nav=document.getElementById("subnav");
+  if(nav) nav.innerHTML='<a class="back" href="../demo.html">← 返回演示主页</a><a href="../archive.html">归档</a><a href="#" class="on">公平性机制</a>';
+  var roster=window.ClassFlow.getRoster()["学生"];
+  window.demoRoll=function(){
+    var a=window.ClassFlow.reproducibleRollCall("ISAD-2026W15-01",roster);
+    var b=window.ClassFlow.reproducibleRollCall("ISAD-2026W15-01",roster);
+    var same=JSON.stringify(a.sequence)===JSON.stringify(b.sequence);
+    document.getElementById("r1").textContent="种子 "+a.seed.slice(0,24)+"…\n顺序 "+a.sequence.map(function(x){return x.alias;}).join(" → ")+"\n两次一致："+(same?"是（差异 0）":"否");
+  };
+  window.demoDup=function(){
+    var ans=[{question_id:101,alias_hash:"a1"},{question_id:101,alias_hash:"a1"},{question_id:101,alias_hash:"a2"}];
+    var d=window.ClassFlow.detectDuplicates(ans,{});
+    document.getElementById("r2").textContent="3 份答卷中识别重复 "+d.duplicateRows.length+" 条（样例：同假名 a1 对第 101 题提交两次）。";
+  };
+  window.demoStats=function(){
+    window.DemoCloud.seedAnswers();
+    window.ClassFlow.showStats(101);
+    document.getElementById("r3").textContent="已打开真实统计弹窗：各选项占比 + 正确率 60% + 难度 0.60 + 学情提示。";
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>练习 · ClassFlow 课堂工具</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<div class="topbar"><b>ClassFlow · 课堂工具</b><span class="rt">课时 ISAD-2026W15-01　·　练习入口（原系统功能）</span></div>
+<div class="subnav" id="subnav"></div>
+<div class="layout">
+  <div class="panel">
+    <h1>练习与实验入口</h1>
+    <div class="meta">对应悬浮条「练习」按钮　·　原数字教材的章节练习与实验跳转</div>
+    <p>这里汇总了教材九章的练习页和三个专题页。点击任意一行，在新标签打开对应章节页（已随演示包镜像到本地，离线可用）。</p>
+    <p class="muted">这些章节页属于原数字教材内容，不是本次 ClassFlow 改进项目的交付范围；保留入口说明我们没有破坏原有功能。</p>
+  </div>
+
+  <div class="panel">
+    <h2>章节与专题</h2>
+    <div class="cf-practice-grid" id="cards"></div>
+  </div>
+</div>
+<script src="demo-cloud.js"></script>
+<script src="classflow.js"></script>
+<script src="pages.js"></script>
+<script src="pages-nav.js"></script>
+<script>
+(function(){
+  window.setActive("practice");
+  var titles = [
+    "信息系统与智能体概述","规划与可行性","需求分析","总体设计与架构","知识库与提示词",
+    "记忆与多模态","工作流与多智能体","低代码与 AI 编程","实施测试与项目管理"
+  ];
+  var cards = titles.map(function(t,i){
+    var n = i+1 < 10 ? "0"+(i+1) : String(i+1);
+    return '<a class="cf-practice-card" href="教材站点/html教材/ch'+n+'.html" target="_blank"><b>第 '+n+' 章</b>'+t+'</a>';
+  });
+  cards.push('<a class="cf-practice-card" href="教材站点/html教材/lab-redesign.html" target="_blank"><b>实验体系</b>抗 AI 代做四机制</a>');
+  cards.push('<a class="cf-practice-card" href="教材站点/html教材/project-packs.html" target="_blank"><b>场景项目包</b>三套贯穿式项目</a>');
+  cards.push('<a class="cf-practice-card" href="教材站点/html教材/课程实验环境.html" target="_blank"><b>实验环境</b>平台与工具说明</a>');
+  document.getElementById("cards").innerHTML = cards.join("");
+})();
+</script>
+</body>
+</html>

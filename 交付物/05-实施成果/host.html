@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>答题统计 · 截图取证页</title>
+<style>
+  body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#222;background:#f7f8fc;}
+  .wrap{max-width:820px;margin:0 auto;padding:30px 22px 120px;}
+  h1{font-size:23px;margin:0 0 6px;}
+  .lead{color:#556;font-size:14px;line-height:1.8;}
+  .panel{background:#fff;border:1px solid #e2e7f0;border-radius:12px;padding:20px 22px;margin:18px 0;box-shadow:0 3px 14px rgba(30,50,90,.05);}
+  .bigbtn{display:block;width:100%;margin:12px 0;background:#4f6ef7;color:#fff;border:0;border-radius:9px;
+    padding:16px;font-size:16px;font-weight:bold;cursor:pointer;}
+  .bigbtn:hover{background:#3d5ae0;} .bigbtn.alt{background:#eef1fa;color:#2f3a5a;}
+  .bigbtn small{display:block;font-weight:normal;font-size:12px;opacity:.85;margin-top:5px;}
+  .tip{background:#fff8e8;border-left:4px solid #f0a020;padding:11px 14px;border-radius:6px;color:#765;font-size:13px;line-height:1.7;}
+  code{background:#f2f4f9;padding:1px 5px;border-radius:4px;font-size:12px;}
+
+  /* 悬浮条挪到右下角、缩小，避免遮挡操作 */
+  #cfDock{position:fixed;right:14px;bottom:14px;left:auto;transform:none;display:flex;gap:2px;
+    background:#fff;border:1px solid #dfe4ee;border-radius:26px;padding:5px 8px;
+    box-shadow:0 4px 16px rgba(30,50,90,.14);z-index:9000;opacity:.92;}
+  #cfDock .cf-tool{display:flex;align-items:center;justify-content:center;
+    min-width:40px;min-height:36px;padding:6px 9px;background:none;border:0;font-size:12px;color:#556;cursor:pointer;border-radius:16px;white-space:nowrap;}
+  #cfDock .cf-tool:hover{background:#f0f3fb;}
+
+  /* 弹窗样式（classflow.js 真实渲染用） */
+  .cf-mask{position:fixed;inset:0;background:rgba(20,28,45,.5);z-index:9500;display:flex;align-items:center;justify-content:center;}
+  .cf-modal{background:#fff;border-radius:14px;max-width:640px;width:94%;max-height:82vh;overflow:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;}
+  .cf-modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eef1f7;font-size:17px;font-weight:bold;}
+  .cf-modal-body{padding:18px 20px;overflow:auto;}
+  .cf-modal-foot{padding:14px 20px;border-top:1px solid #eef1f7;display:flex;gap:8px;justify-content:flex-end;}
+  .cf-modal-close{background:none;border:0;font-size:22px;cursor:pointer;color:#889;}
+  .cf-btn{background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  .cf-btn.ghost{background:#eef1fa;color:#334;}
+  .cf-field{display:block;margin:12px 0;} .cf-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+  .cf-field input,.cf-field textarea,.cf-field select{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:6px;padding:8px;font-size:13px;font-family:inherit;}
+  .cf-sub{color:#778;font-size:12px;line-height:1.7;}
+  .cf-h4{font-size:15px;margin:18px 0 6px;}
+  .cf-badge{display:inline-block;background:#4f6ef7;color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;}
+  .cf-badge.teacher{background:#e67e22;}
+  .cf-live-head{font-size:14px;margin-bottom:10px;}
+  .cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
+  .cf-stat{background:#f0f3fb;border-radius:6px;padding:7px 11px;font-size:13px;}
+  .cf-empty{padding:22px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:8px;}
+  .cf-live-list{margin-top:8px;}
+  .cf-dm-row,.cf-q-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #eef1f7;font-size:13px;}
+  .cf-dm-nick{color:#4f6ef7;font-weight:bold;}
+  .cf-dm-hide{margin-left:auto;background:#fee;color:#c0392b;border:0;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px;}
+  .cf-q-row b{display:block;width:100%;} .cf-q-row .cf-sub{flex:1;}
+  #cfToast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>答题统计 · 截图取证页</h1>
+  <p class="lead">这个页面<span style="color:#c0392b;font-weight:bold">只做一件事</span>：点下面两个按钮，弹出真实统计窗口，各截一张图。其余都不用管。</p>
+
+  <div class="panel">
+    <button class="bigbtn" onclick="doStats('empty')">
+      ① 截图：无作答（空状态）
+      <small>弹出窗口显示"暂无作答数据"友好提示 → 直接截图</small>
+    </button>
+    <button class="bigbtn alt" onclick="doStats('data')">
+      ② 截图：有作答（统计面板）
+      <small>弹出选项占比 + 正确率 60% + 难度系数 0.60 + 学情提示 → 直接截图</small>
+    </button>
+    <div class="tip">弹窗截好后，点右上角 × 关闭，再点另一个按钮截第二张。右下角悬浮条是原系统功能，本页用不到，已缩小挪到角落。</div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin:0 0 8px;font-size:15px">这是什么 / 为什么要有它</h3>
+    <p class="lead" style="font-size:13px">
+      原项目是数字教材网页，底部挂着一个 ClassFlow 悬浮条，它必须依附于网页才能运行。本页就是那个"网页"（宿主页面）。
+      为在本机演示，页面先加载 <code>mock-cloud.js</code>（模拟云端，提供假题目和答卷），再加载你要交的真实源码 <code>classflow.js</code>。
+      两个按钮调用的就是 <code>classflow.js</code> 里真实的 <code>showStats()</code>，截到的就是作业要的证据图。
+    </p>
+  </div>
+</div>
+
+<script src="mock-cloud.js"></script>
+<script src="classflow.js"></script>
+<script>
+/* 一键取证：清空/灌入答卷 → 调用真实 showStats() 弹出统计窗口 */
+function doStats(mode){
+  if(mode === "empty") window.MockCloud.clearAnswers();
+  else window.MockCloud.seedAnswers();
+  window.ClassFlow.showStats(101);   /* 101 = mock-cloud.js 里的演示题目 id */
+}
+</script>
+</body>
+</html>

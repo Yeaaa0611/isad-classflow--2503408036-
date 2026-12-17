@@ -1,0 +1,73 @@
+
+=== 1. SHA-256 与 Node 原生 crypto 交叉校验 ===
+  [PASS] sha256("")
+  [PASS] sha256("20260001")
+  [PASS] sha256("张三")
+  [PASS] sha256("classflow")
+  [PASS] sha256("ISAD-2026-w15|a)
+
+=== 2. 脱敏前后对照（NFR-05：display_name / 明文学号姓名不得出现）===
+  原始第一条: {"序号":1,"学号":"20260001","姓名":"张三","专业":"信管","状态":"正常","备注":"班长"}
+  脱敏第一条: {"alias":"同学-1D84","sidMask":"71E6","status":"正常","note":"班长","marked_at":""}
+  [PASS] 脱敏后无明文学号
+  [PASS] 脱敏后无明文姓名
+  [PASS] 备注长数字被过滤
+  [PASS] 状态白名单保留
+  [PASS] 假名稳定可复现
+  [PASS] 学号掩码为4位十六进制
+  答卷脱敏: {"id":1,"question_id":7,"alias_hash":"1d841bc0ee98","choice":0,"created_at":"2026-12-15T10:00:00Z"}
+  [PASS] 答卷无 display_name 字段
+  [PASS] 答卷无明文昵称
+  [PASS] 答卷含 alias_hash
+
+=== 3. 可复现随机点名（NFR-09：同种子两次差异 = 0）===
+  [PASS] 同输入两次结果完全一致
+  种子: ISAD-2026w15-01|40b0a280a53458189f1f610d43925094…
+  序列1: 0BC1,71E6,A5D3
+  序列2: 0BC1,71E6,A5D3
+  [PASS] 点名序列差异数 = 0
+  [PASS] 不同课时种子不同
+  [PASS] 点名结果只含假名/掩码
+
+=== 4. 重复作答 / 代答识别（NFR-10：10/10）===
+  重复作答标记: [{"question_id":7,"alias_hash":"aaaa11112222","alias":"","reason":"same-alias-same-question@v1","evidence_count":2}]
+  代答标记: [{"session_hash":"S2","alias_hash":"bbbb33334444","alias":"","reason":"multi-alias-same-session@v1"},{"session_hash":"S2","alias_hash":"cccc55556666","alias":"","reason":"multi-alias-same-session@v1"}]
+  [PASS] 识别同假名同题重复 1 条
+  [PASS] 重复证据计数 = 2
+  [PASS] 识别同会话多假名（S2 两个别名）
+  [PASS] 正常答卷未被误标
+
+=== 5. 正确率与难度分析（NFR-11：与手工复算误差 = 0）===
+  统计: {"question_id":"7","stem":"需求阶段核心产出？","counts":[2,1,1,0],"total":4,"correct":2,"correctRate":0.5,"difficulty":0.5,"hint":"正确率中等（40%–70%），建议课后发布解析与同类练习"}
+  [PASS] 总作答数 = 4
+  [PASS] 答对数 = 2
+  [PASS] 正确率 = 0.5（误差0）
+  [PASS] 难度系数 P = 正确率
+  [PASS] 学情提示非空
+  [PASS] 无作答时不报错且提示空状态
+
+=== 5b. 哈希列不被长数字过滤误伤（回归 bug）===
+  CSV: "alias_hash,seed,note\r\n808b4f123456,7ffa5368f5119ac5e,手机[数字已过滤]\r\n"
+  [PASS] alias_hash 12 位完整保留
+  [PASS] seed 哈希完整保留
+  [PASS] 普通字段长数字仍被过滤
+
+=== 6. CSV 白名单与转义 ===
+  CSV: "a,b\r\n\"x,y\",\"他说\"\"你好\"\"\"\r\n"
+  [PASS] 只输出白名单列
+  [PASS] 逗号字段被引号包裹
+  [PASS] 引号被转义
+
+=== 7. collectClassData 端到端（无云端环境，走降级分支）===
+  目录: data/classroom/2026-w15/ISAD-2026w15-01/
+  manifest: {"attendance":3,"danmaku":0,"questions":0,"answers":0,"rollcall":3,"duplicates":0}
+  [PASS] 目录符合 1.5 节规范
+  [PASS] 产出 7 个数据文件（+脚本补 manifest.json=8）
+  [PASS] 答案表无 display_name
+  [PASS] 降级包 answers.csv 保留表头
+  [PASS] 产物无明文学号
+  [PASS] 产物无明文姓名
+  [PASS] 点云源失败被记录但不崩
+
+===== 合计：41 PASS / 0 FAIL =====
+

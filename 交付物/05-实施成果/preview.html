@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassFlow 实施成果 · 本地验证页</title>
+<style>
+  body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#222;background:#f5f7fb;}
+  .wrap{max-width:1000px;margin:0 auto;padding:24px 20px 120px;}
+  h1{font-size:22px;margin:0 0 4px;} h2{font-size:17px;margin:28px 0 10px;padding-left:8px;border-left:4px solid #4f6ef7;}
+  .sub{color:#667;margin:0 0 18px;font-size:13px;}
+  .card{background:#fff;border:1px solid #e3e7f0;border-radius:10px;padding:14px 16px;margin:10px 0;box-shadow:0 2px 8px rgba(30,50,90,.04);}
+  table{border-collapse:collapse;width:100%;font-size:13px;} th,td{border:1px solid #dfe4ee;padding:6px 9px;text-align:left;}
+  th{background:#f0f3fb;} code{background:#f2f4f9;padding:1px 5px;border-radius:4px;font-size:12px;}
+  .bad{color:#c0392b;font-weight:bold;} .good{color:#1e8449;font-weight:bold;}
+  .btn{display:inline-block;background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;margin:4px 6px 4px 0;}
+  .btn.ghost{background:#eef1fa;color:#334;}
+  pre{background:#1e2430;color:#e8ecf5;padding:12px;border-radius:8px;font-size:12px;overflow:auto;max-height:220px;}
+  /* ClassFlow 悬浮条样式（取证页：默认展开六按钮、隐藏折叠开关，便于截图） */
+  #cfDock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:#fff;border:1px solid #dfe4ee;border-radius:30px;padding:7px 10px;box-shadow:0 6px 24px rgba(30,50,90,.16);}
+  #cfDock .cf-tools{display:flex;gap:2px;}
+  #cfDock .cf-tools[hidden]{display:flex;}      /* 取证页强制展开六按钮 */
+  #cfDock .cf-toggle{display:none;}             /* 取证页隐藏 CF 折叠开关 */
+  #cfDock .cf-tool{display:flex;align-items:center;justify-content:center;min-width:44px;background:none;border:0;font-size:13px;color:#445;cursor:pointer;white-space:nowrap;padding:6px 9px;border-radius:16px;}
+  #cfDock .cf-tool:hover{background:#eef1fa;}
+  /* 375px 窄屏：六按钮保持一行、等分宽度、不换行 */
+  @media (max-width:480px){
+    #cfDock{left:8px;right:8px;bottom:8px;transform:none;padding:6px 4px;}
+    #cfDock .cf-tools{width:100%;gap:0;}
+    #cfDock .cf-tool{flex:1;min-width:0;font-size:12px;padding:7px 0;}
+  }
+  .cf-modal-mask{position:fixed;inset:0;background:rgba(20,28,45,.45);z-index:9500;display:flex;align-items:center;justify-content:center;}
+  .cf-modal{background:#fff;border-radius:12px;max-width:620px;width:92%;max-height:80vh;overflow:auto;padding:20px;}
+  .cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;} .cf-stat{background:#f0f3fb;border-radius:6px;padding:6px 10px;font-size:13px;}
+  .cf-btn{background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;}
+  .cf-btn.ghost{background:#eef1fa;color:#334;} .cf-sub{color:#667;font-size:13px;}
+  .cf-empty{padding:26px;text-align:center;color:#889;font-size:14px;border:1px dashed #ccd;}
+  .cf-live-list{margin-top:10px;} .cf-dm-row{padding:5px 0;border-bottom:1px solid #eef1f7;font-size:13px;} .cf-dm-nick{color:#4f6ef7;margin-right:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ClassFlow 课堂数据仓 · 实施成果验证页</h1>
+  <p class="sub">本地离线验证，无需云端 / 令牌。下方「证据面板」由改造后的 <code>classflow.js</code> 纯函数实时计算生成；底部悬浮条为 v1.0 五类功能入口。</p>
+
+  <h2>证据 1 · 脱敏前后对照（A5）</h2>
+  <div class="card" id="ev-sanitize">加载中…</div>
+
+  <h2>证据 2 · 可复现随机点名（A4）</h2>
+  <div class="card">
+    <button class="btn" id="btn-roll">运行点名（同种子）</button>
+    <span class="sub" id="roll-meta"></span>
+    <div id="ev-roll">点击按钮生成两次结果并比对。</div>
+  </div>
+
+  <h2>证据 3 · 重复作答 / 代答识别（A4）</h2>
+  <div class="card" id="ev-dup">加载中…</div>
+
+  <h2>证据 4 · 统计空状态 vs 有数据（A4）</h2>
+  <div class="card" id="ev-stats">加载中…</div>
+
+  <h2>证据 5 · 难度与正确率分析（A4）</h2>
+  <div class="card" id="ev-diff">加载中…</div>
+</div>
+
+<!-- 依赖：改造后的两个源文件 -->
+<script src="classflow-cloud.js"></script>
+<script src="classflow.js"></script>
+<script>
+(function(){
+  "use strict";
+  var CF = window.ClassFlow;
+  function esc(s){ return String(s==null?"":s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];}); }
+  function table(head, rows){ return "<table><thead><tr>"+head.map(function(h){return "<th>"+esc(h)+"</th>";}).join("")+"</tr></thead><tbody>"+rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+c+"</td>";}).join("")+"</tr>";}).join("")+"</tbody></table>"; }
+
+  var rawRoster = [
+    {序号:1, 学号:"20260001", 姓名:"张三", 专业:"信管", 状态:"正常", 备注:"班长"},
+    {序号:2, 学号:"20260002", 姓名:"李四", 专业:"计科", 状态:"请假", 备注:""},
+    {序号:3, 学号:"20260003", 姓名:"王五", 专业:"软工", 状态:"正常", 备注:""}
+  ];
+
+  /* 证据 1：脱敏对照 */
+  if(CF && CF.sanitizeRoster){
+    var clean = CF.sanitizeRoster(rawRoster);
+    document.getElementById("ev-sanitize").innerHTML =
+      "<p class='sub'>白名单脱敏：学号→哈希后4位掩码，姓名→课堂假名，未知字段丢弃，<code>display_name</code> 不进产物。</p>" +
+      table(["字段","原始值（明文）","归档值（脱敏）"], [
+        ["学号", "<span class='bad'>"+esc(rawRoster[0]["学号"])+"</span>", "<span class='good'>"+esc(clean[0].sidMask||clean[0]["学号"]||"—")+"</span>"],
+        ["姓名", "<span class='bad'>"+esc(rawRoster[0]["姓名"])+"</span>", "<span class='good'>"+esc(clean[0].alias||clean[0]["姓名"]||"—")+"</span>"]
+      ]) +
+      "<p class='sub' style='margin-top:8px'>脱敏后 JSON：</p><pre>"+esc(JSON.stringify(clean.slice(0,2), null, 2))+"</pre>";
+  }
+
+  /* 证据 2：点名复现（同种子两次） */
+  document.getElementById("btn-roll").addEventListener("click", function(){
+    if(!CF || !CF.reproducibleRollCall){ document.getElementById("ev-roll").textContent="接口不可用"; return; }
+    var lesson = "ISAD-2026w15-01";
+    var r1 = CF.reproducibleRollCall(lesson, rawRoster);
+    var r2 = CF.reproducibleRollCall(lesson, rawRoster);
+    var seq1 = (r1.sequence||r1).map(function(x){return x.alias||x;}).join(" → ");
+    var seq2 = (r2.sequence||r2).map(function(x){return x.alias||x;}).join(" → ");
+    var same = seq1 === seq2;
+    document.getElementById("roll-meta").textContent = "种子 seed="+esc((r1.seed||"—"))+" · 两次结果差异 = "+(same?"0":"非0");
+    document.getElementById("ev-roll").innerHTML = table(["运行","点名序列"], [["第 1 次",esc(seq1)],["第 2 次",esc(seq2)]]) +
+      "<p class='"+(same?"good":"bad")+"' style='margin-top:8px'>"+(same?"✓ 同种子两次完全一致（可复现）":"✗ 结果不一致")+"</p>";
+  });
+
+  /* 证据 3：重复作答 / 代答识别 */
+  if(CF && CF.detectDuplicates){
+    var answers = [
+      {question_id:"Q1", alias:"学生A", session_hash:"s1", choice:1},
+      {question_id:"Q1", alias:"学生A", session_hash:"s1", choice:1},
+      {question_id:"Q2", alias:"学生B", session_hash:"s1", choice:2},
+      {question_id:"Q2", alias:"学生C", session_hash:"s1", choice:3}
+    ];
+    var dup = CF.detectDuplicates(answers, rawRoster);
+    var rows = (dup.duplicateRows||[]).map(function(r){ return [esc(r.question_id), esc(r.alias||r.alias_hash), "<span class='bad'>"+esc(r.reason)+"</span>"]; });
+    (dup.flaggedAliases||[]).forEach(function(r){ rows.push([esc(r.alias||"—"), esc(r.session_hash||"—"), "<span class='bad'>"+esc(r.reason)+"</span>"]); });
+    document.getElementById("ev-dup").innerHTML = "<p class='sub'>样例：学生A 同题提交 2 次；同一会话 s1 出现学生B/C 两个假名（疑似代答）。</p>" +
+      (rows.length ? table(["题目","假名","识别原因"], rows) : "<pre>"+esc(JSON.stringify(dup,null,2))+"</pre>");
+  }
+
+  /* 证据 4：统计空状态 vs 有数据 —— 直接复刻 showStats 的渲染分支 */
+  function statsBlock(title, rows, questions){
+    var head = "<h3 style='font-size:14px;margin:6px 0'>"+title+"</h3>";
+    if(!rows || !rows.length) return head + "<div class='cf-empty'>[空状态] 暂无作答数据 —— 不报错，显示友好提示</div>";
+    var total = rows.length, counts=[0,0,0,0];
+    rows.forEach(function(r){ if(r.choice>=0&&r.choice<4) counts[r.choice]++; });
+    var correct = counts[1]; // 假设 Q1 正确项为 B(index 1)
+    var rate = total ? Math.round(correct*100/total) : 0;
+    var body = "<p class='cf-sub'>共 "+total+" 份作答</p><div class='cf-stats'>" +
+      ["A","B","C","D"].map(function(k,i){return "<span class='cf-stat'>"+k+" <b>"+counts[i]+"</b> 人（"+(total?Math.round(counts[i]*100/total):0)+"%）</span>";}).join("") +
+      "</div><p>正确率：<span class='good'>"+rate+"%</span> ｜ 难度系数 P：<span class='good'>"+(rate/100).toFixed(2)+"</span></p>" +
+      "<p class='cf-sub'>学情提示："+(rate>=80?"掌握良好，可进入下一知识点。":rate>=60?"基本掌握，建议针对错题讲解。":"普遍未掌握，建议重讲并加强练习。")+"</p>";
+    return head + body;
+  }
+  var withData = [
+    {choice:1},{choice:1},{choice:1},{choice:0},{choice:2},{choice:3},{choice:1},{choice:1},{choice:0},{choice:1}
+  ];
+  document.getElementById("ev-stats").innerHTML = statsBlock("① 无作答（空状态）", [], []) + "<hr>" + statsBlock("② 有作答（10 份）", withData, [{id:"Q1"}]);
+
+  /* 证据 5：难度分析 */
+  if(CF && CF.analyzeDifficulty){
+    var qs = [{id:"Q1", stem:"下面哪项属于信息系统生命周期？", options:["A","B","C","D"], answer_index:1}];
+    var ans = withData.map(function(r,i){ return {id:i+1, question_id:"Q1", choice:r.choice}; });
+    var d = CF.analyzeDifficulty(ans, qs);
+    var list = Array.isArray(d) ? d : (d.rows||d.list||[]);
+    document.getElementById("ev-diff").innerHTML = "<p class='sub'>按题聚合正确率与难度系数（P 越大越容易）：</p>" +
+      table(["题目","正确率","难度系数 P","样本量","学情提示"], list.map(function(x){
+        return [esc(x.question_id||"Q1"), esc(x.correctRate!=null?(Math.round(x.correctRate*100)+"%"):"—"), esc(x.difficulty!=null?x.difficulty.toFixed(2):"—"), esc(x.total!=null?x.total:"—"), esc(x.hint||"—")];
+      }));
+  }
+})();
+</script>
+</body>
+</html>

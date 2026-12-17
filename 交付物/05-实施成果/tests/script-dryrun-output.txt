@@ -1,0 +1,4 @@
+[SELF-CHECK] sha256(classflow)=10b35e6e9c413e3a... base64 往返 OK
+[PACKET] classroom-ISAD-2026w15-01.packet.json → 8 个文件，lesson=ISAD-2026w15-01，n=18
+[PENDING] classroom-ISAD-2026w15-01.packet.json 已入队：dry-run: no network (simulated 409)（队列 1 条）
+[DRY-RUN] archive(ISAD-2026w15-01): attendance+danmaku+questions+answers+fairness 2026-12-16 [n=18] [schema=1.0]

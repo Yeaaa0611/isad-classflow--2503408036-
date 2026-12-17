@@ -1,0 +1,35 @@
+
+=== 1. 云端挂载 ===
+  [PASS] window.ClassFlowCloud 存在
+  [PASS] window.MockCloud 存在
+
+=== 2. DOMContentLoaded → 悬浮条创建 ===
+  [PASS] 已注册 DOMContentLoaded
+  [PASS] 悬浮条 #cfDock 已注入
+
+=== 3. 教师课堂码校验（会话级）===
+  [PASS] 首次校验通过
+  [PASS] 二次校验拒绝（一次性兑付）
+
+=== 4. 题目与答卷数据流 ===
+  [PASS] 题目列表 = 1 题
+  [PASS] 题目含 answer_index=1
+  [PASS] 灌入答卷 = 10 份
+  [PASS] 答卷可读取 = 10 份
+
+=== 5. analyzeDifficulty 正确率复算 ===
+  [PASS] 正确率 = 0.6
+  [PASS] 难度系数 = 正确率
+  [PASS] 样本量 = 10
+
+=== 6. 空状态数据（清空答卷）===
+  [PASS] 清空后 total = 0
+  [PASS] 空状态提示存在
+
+=== 7. 一键取证按钮链路（host.html doStats）===
+  [PASS] window.ClassFlow.showStats 已导出
+  [PASS] 按钮②灌入后答卷=10
+  [PASS] 按钮①清空后答卷=0
+  [PASS] showStats(101) 调用不抛异常
+
+=== 冒烟结果：19 PASS / 0 FAIL ===

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上传 · ClassFlow 课堂工具</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<div class="topbar"><b>ClassFlow · 课堂工具</b><span class="rt">课时 ISAD-2026W15-01　·　上传（原系统通道）</span></div>
+<div class="subnav" id="subnav"></div>
+<div class="layout">
+  <div class="panel">
+    <h1>上传到线上仓库</h1>
+    <div class="meta">对应悬浮条「上传」按钮　·　原系统功能：把名单 JSON 推送到 GitHub</div>
+    <p>这是原系统自带的上传通道：把<strong>名单</strong>以 JSON 形式推送到线上仓库。它只处理名单一个文件，数据单一，也没有过程化课堂数据。</p>
+    <div class="box">和「归档」的区别：上传 = 旧的名单单文件通道；归档 = 本次新增的课堂数据仓通道（名单 + 考勤 + 弹幕 + 题目 + 答卷 + 公平性，脱敏后交脚本提交）。</div>
+    <button class="btn" onclick="openUpload()">打开真实上传弹窗</button>
+    <button class="btn alt" onclick="location.href='archive.html'">查看本次新增的归档 →</button>
+    <div class="result" id="result">点击上方按钮查看上传界面。</div>
+  </div>
+
+  <div class="panel">
+    <h2>为什么新增归档而不是改这里</h2>
+    <ul>
+      <li><b>职责解耦</b>：浏览器只采集/脱敏/导出，提交交给独立脚本</li>
+      <li><b>令牌安全</b>：PAT 从前端移到环境变量，不随页面分发</li>
+      <li><b>可靠提交</b>：SHA 条件更新 + 409 重试 + 失败入队，可定时自动化</li>
+      <li><b>数据完整</b>：过程化数据全量入仓，而不只是名单</li>
+    </ul>
+  </div>
+</div>
+<script src="demo-cloud.js"></script>
+<script src="classflow.js"></script>
+<script src="pages.js"></script>
+<script src="pages-nav.js"></script>
+<script>
+(function(){
+  window.setActive("export");
+  window.openUpload = function(){
+    var btn = document.querySelector('#cfDock [data-cf="export"]');
+    if(btn) btn.click();
+    document.getElementById("result").textContent = "已打开真实上传弹窗（名单 JSON 上传/写入本地/从仓库载入）。";
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+
+=== 1. 演示数据服务 ===
+  PASS demo-cloud 导出 window.DemoCloud
+  PASS ClassFlowCloud 已挂载
+  PASS 预置 10 份答卷
+  PASS 答卷数 = 10
+
+=== 2. 演示页初始化（名单 + 课时）===
+  PASS 名单已预置 4 人
+
+=== 3. 演示按钮①：可复现点名 ===
+  PASS 两次点名结果完全一致
+  PASS 点名输出为假名（无明文姓名）
+
+=== 4. 演示按钮②：统计（有数据）===
+  PASS 正确率 = 0.6
+  PASS 难度系数 = 0.6
+  PASS showStats 可调用不抛错
+
+=== 5. 演示按钮③：空状态 ===
+  PASS 清空后答卷 = 0
+  PASS 空状态 showStats 可调用不抛错
+
+=== 冒烟结果：12 PASS / 0 FAIL ===

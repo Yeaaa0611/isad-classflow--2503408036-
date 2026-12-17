@@ -230,7 +230,7 @@
 <body>
 <div class="topbar"><b>信息系统分析与设计 · 数字教材</b><span>ClassFlow 课堂互动 · 上课演示环境</span></div>
 <div class="stage">
-  <iframe src="教材站点/html教材/index.html" title="信息系统分析与设计 数字教材" allowfullscreen></iframe>
+  <iframe src="https://dsdh-ar.github.io/ISAD/html教材/index.html" title="信息系统分析与设计 数字教材" allowfullscreen></iframe>
 </div>
 
 <script src="demo-cloud.js"></script>
@@ -288,7 +288,7 @@
   }, true);
 })();
 
-/* 练习入口：点击卡片让教材 iframe 直接翻到对应章节（本地镜像，离线可用） */
+/* 练习入口：点击卡片让教材 iframe 直接翻到对应章节（在线教材） */
 (function(){
   document.addEventListener("click", function(e){
     var a = e.target.closest ? e.target.closest(".cf-practice-card") : null;
@@ -300,7 +300,7 @@
     try { file = decodeURIComponent(file); } catch(err){}
     /* 在教材 iframe 内跳转到对应章节页 */
     var frame = document.querySelector(".stage iframe");
-    if(frame){ frame.src = "教材站点/html教材/" + file; }
+    if(frame){ frame.src = "https://dsdh-ar.github.io/ISAD/html教材/" + file; }
   }, true);
 })();
 </script>

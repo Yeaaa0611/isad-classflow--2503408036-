@@ -1,0 +1,64 @@
+/* ClassFlow 课堂工具 · 独立演示页共享样式 */
+*{box-sizing:border-box;}
+body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#243;background:#f5f7fb;line-height:1.75;}
+.topbar{background:#1f2d4d;color:#fff;padding:12px 28px;display:flex;justify-content:space-between;align-items:center;}
+.topbar b{font-size:17px;} .topbar .rt{font-size:12px;opacity:.8;}
+.subnav{background:#fff;border-bottom:1px solid #e3e8f2;padding:0 28px;display:flex;gap:4px;flex-wrap:wrap;}
+.subnav a{display:inline-block;padding:11px 15px;color:#456;text-decoration:none;font-size:14px;border-bottom:2px solid transparent;}
+.subnav a:hover{color:#3454d1;} .subnav a.on{color:#3454d1;font-weight:bold;border-bottom-color:#4f6ef7;}
+.subnav a.back{align-self:center;background:#4f6ef7;color:#fff;border-radius:6px;padding:7px 13px;margin:6px 12px 6px 0;font-weight:bold;border-bottom:0;}
+.subnav a.back:hover{background:#3d5ae0;color:#fff;}
+.layout{max-width:960px;margin:0 auto;padding:28px 22px 130px;}
+.panel{background:#fff;border:1px solid #e3e8f2;border-radius:12px;padding:26px 30px;margin-bottom:18px;}
+h1{font-size:25px;margin:0 0 4px;} h2{font-size:17px;margin:0 0 12px;border-left:4px solid #4f6ef7;padding-left:10px;}
+h3{font-size:15px;margin:18px 0 8px;}
+.meta{color:#889;font-size:13px;margin-bottom:18px;}
+p{font-size:14px;color:#334;} .kw{background:#fff3d6;padding:1px 5px;border-radius:4px;}
+code{background:#eef1f7;padding:1px 5px;border-radius:4px;font-size:12px;}
+.box{background:#f7f9ff;border:1px solid #e3e9f7;border-radius:9px;padding:14px 18px;margin:14px 0;font-size:14px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.card{background:#f7f9ff;border:1px solid #dfe5f2;border-radius:9px;padding:14px 16px;font-size:13px;}
+.card b{display:block;font-size:14px;color:#3454d1;margin-bottom:4px;}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;}
+th,td{border:1px solid #e3e8f2;padding:8px 10px;text-align:left;}
+th{background:#f0f3fb;color:#445;} tr:nth-child(even) td{background:#fafbfe;}
+.tag{display:inline-block;background:#eef2ff;color:#3454d1;border-radius:10px;padding:1px 9px;font-size:12px;margin-left:6px;}
+.tag.new{background:#fff0e0;color:#c96a1a;}
+.btn{background:#4f6ef7;color:#fff;border:0;border-radius:7px;padding:9px 15px;font-size:14px;cursor:pointer;margin:4px 6px 4px 0;}
+.btn:hover{background:#3d5ae0;} .btn.alt{background:#eef1fa;color:#334;}
+.result{background:#fff;border:1px dashed #c7d0e4;border-radius:8px;padding:14px 16px;margin-top:14px;font-size:13px;min-height:44px;white-space:pre-wrap;color:#445;}
+.muted{color:#889;font-size:12px;}
+ul{padding-left:20px;font-size:14px;} li{margin:5px 0;}
+
+/* 悬浮条 */
+#cfDock{position:fixed;right:16px;bottom:16px;display:flex;gap:2px;background:#fff;
+  border:1px solid #dfe4ee;border-radius:26px;padding:5px 8px;box-shadow:0 4px 16px rgba(30,50,90,.16);z-index:9000;}
+#cfDock .cf-toggle{display:none;}
+#cfDock .cf-tools{display:flex;gap:2px;}
+#cfDock .cf-tool{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:36px;
+  padding:6px 10px;background:none;border:0;font-size:13px;color:#415;cursor:pointer;border-radius:16px;white-space:nowrap;}
+#cfDock .cf-tool:hover{background:#eef2ff;color:#3454d1;}
+#cfDock .cf-tool.on{background:#eef2ff;color:#3454d1;font-weight:bold;}
+.cf-mask{position:fixed;inset:0;background:rgba(20,28,45,.5);z-index:9500;display:flex;align-items:center;justify-content:center;}
+.cf-modal{background:#fff;border-radius:14px;max-width:660px;width:94%;max-height:84vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;}
+.cf-modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eef1f7;font-size:17px;font-weight:bold;}
+.cf-modal-body{padding:18px 20px;overflow:auto;} .cf-modal-foot{padding:14px 20px;border-top:1px solid #eef1f7;display:flex;gap:8px;justify-content:flex-end;}
+.cf-modal-close{background:none;border:0;font-size:22px;cursor:pointer;color:#889;}
+.cf-btn{background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;}
+.cf-btn.ghost{background:#eef1fa;color:#334;}
+.cf-field{display:block;margin:12px 0;} .cf-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+.cf-field input,.cf-field textarea,.cf-field select{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:6px;padding:8px;font-size:13px;font-family:inherit;}
+.cf-sub{color:#778;font-size:12px;line-height:1.7;} .cf-h4{font-size:15px;margin:18px 0 6px;}
+.cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;} .cf-stat{background:#f0f3fb;border-radius:6px;padding:7px 11px;font-size:13px;}
+.cf-empty{padding:22px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:8px;}
+#cfToast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;}
+
+/* 练习卡片（楷体、一行一张） */
+.cf-practice-grid{display:flex;flex-direction:column;gap:10px;}
+.cf-practice-card{display:block;font-family:"KaiTi","STKaiti","楷体",serif;font-size:15px;
+  background:#f7f9ff;border:1px solid #d8e0f5;border-radius:9px;padding:11px 15px;color:#243;text-decoration:none;}
+.cf-practice-card b{display:inline-block;min-width:78px;color:#3454d1;font-weight:bold;}
+.cf-practice-card:hover{background:#eef2ff;border-color:#b9c6ef;}
+
+@media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr;}.layout{padding:22px 16px 130px;}.subnav{padding:0 12px;}}

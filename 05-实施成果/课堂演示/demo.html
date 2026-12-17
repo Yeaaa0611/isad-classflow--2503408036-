@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信息系统分析与设计 · 数字教材（课堂演示）</title>
+<style>
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#243;background:#eef1f6;}
+  /* 顶部简洁标题栏 */
+  .topbar{background:#1f2d4d;color:#fff;padding:12px 22px;font-size:15px;display:flex;justify-content:space-between;align-items:center;
+    position:relative;z-index:5;}
+  .topbar b{font-size:16px;} .topbar span{font-size:12px;opacity:.75;}
+  /* 教材阅读区：iframe 填满剩余高度 */
+  .stage{position:absolute;left:0;right:0;top:49px;bottom:0;}
+  .stage iframe{width:100%;height:100%;border:0;display:block;background:#fff;}
+
+  /* ClassFlow 悬浮条：上课用的右侧竖排面板（classflow.js 注入的 DOM，仅改样式不改结构） */
+  #cfDock{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;
+    background:#fff;border:1px solid #dfe4ee;border-radius:14px;padding:8px 6px;
+    box-shadow:0 6px 24px rgba(30,50,90,.22);z-index:9000;}
+  #cfDock .cf-toggle{display:none;}
+  #cfDock .cf-tools{display:flex;flex-direction:column;gap:4px;}
+  #cfDock .cf-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-width:54px;min-height:54px;padding:7px 6px;background:none;border:0;font-size:12px;color:#415;
+    cursor:pointer;border-radius:10px;white-space:nowrap;gap:2px;}
+  #cfDock .cf-tool:hover{background:#eef2ff;color:#3454d1;}
+  #cfDock .cf-tool.on{background:#4f6ef7;color:#fff;}
+  /* 面板标题（通过 CSS 注入在最上方） */
+  #cfDock::before{content:"课堂工具";display:block;font-size:11px;color:#889;text-align:center;
+    padding:2px 0 6px;border-bottom:1px solid #eef1f7;margin-bottom:4px;}
+  #cfDock .cf-ico{font-size:18px;line-height:1;display:block;}
+
+  /* 弹窗样式（classflow.js 真实渲染） */
+  .cf-mask{position:fixed;inset:0;background:rgba(20,28,45,.5);z-index:9500;display:flex;align-items:center;justify-content:center;}
+  .cf-modal{background:#fff;border-radius:14px;max-width:660px;width:94%;max-height:84vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;}
+  .cf-modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #eef1f7;font-size:17px;font-weight:bold;}
+  .cf-modal-body{padding:18px 20px;overflow:auto;} .cf-modal-foot{padding:14px 20px;border-top:1px solid #eef1f7;display:flex;gap:8px;justify-content:flex-end;}
+  .cf-modal-close{background:none;border:0;font-size:22px;cursor:pointer;color:#889;}
+  .cf-btn{background:#4f6ef7;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  .cf-btn.ghost{background:#eef1fa;color:#334;}
+  .cf-field{display:block;margin:12px 0;} .cf-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+  .cf-field input,.cf-field textarea,.cf-field select{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:6px;padding:8px;font-size:13px;font-family:inherit;}
+  .cf-sub{color:#778;font-size:12px;line-height:1.7;} .cf-h4{font-size:15px;margin:18px 0 6px;}
+  .cf-badge{display:inline-block;background:#4f6ef7;color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;}
+  .cf-badge.teacher{background:#e67e22;} .cf-live-head{font-size:14px;margin-bottom:10px;}
+  .cf-stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;} .cf-stat{background:#f0f3fb;border-radius:6px;padding:7px 11px;font-size:13px;}
+  .cf-empty{padding:22px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:8px;}
+  .cf-live-list{margin-top:8px;} .cf-dm-row,.cf-q-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #eef1f7;font-size:13px;}
+  .cf-dm-nick{color:#4f6ef7;font-weight:bold;} .cf-dm-hide{margin-left:auto;background:#fee;color:#c0392b;border:0;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:12px;}
+  .cf-q-row b{display:block;width:100%;} .cf-q-row .cf-sub{flex:1;}
+  #cfToast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;}
+  /* 练习入口：演示页自带样式（原站点 CSS 不随交付包提供），一行一张卡片 + 楷体 */
+  .cf-practice-grid{display:flex;flex-direction:column;gap:10px;}
+  .cf-practice-card{display:block;font-family:"KaiTi","STKaiti","楷体",serif;font-size:15px;
+    background:#f7f9ff;border:1px solid #d8e0f5;border-radius:9px;padding:11px 15px;color:#243;text-decoration:none;}
+  .cf-practice-card b{display:inline-block;min-width:78px;color:#3454d1;font-weight:bold;}
+  .cf-practice-card:hover{background:#eef2ff;border-color:#b9c6ef;}
+  .cf-practice-note{font-family:"KaiTi","STKaiti","楷体",serif;font-size:15px;line-height:1.9;color:#334;}
+
+  /* ===== 名单悬浮窗（桌面悬浮窗式，浮在教材上，无黑遮罩） ===== */
+  .cf-roster-panel{position:fixed;right:88px;top:50%;transform:translateY(-50%);z-index:9400;
+    width:440px;max-width:92vw;max-height:84vh;display:flex;flex-direction:column;}
+  .cf-roster-panel[hidden]{display:none;}
+  .cf-rp-card{background:#fff;border-radius:16px;box-shadow:0 18px 60px rgba(30,50,90,.35),0 2px 10px rgba(0,0,0,.12);
+    border:1px solid #e3e8f2;display:flex;flex-direction:column;overflow:hidden;}
+  .cf-rp-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;
+    background:linear-gradient(135deg,#4f6ef7,#3d5ae0);color:#fff;}
+  .cf-rp-head b{font-size:16px;}
+  .cf-rp-close{background:rgba(255,255,255,.18);border:0;color:#fff;font-size:20px;width:30px;height:30px;border-radius:8px;cursor:pointer;line-height:1;}
+  .cf-rp-close:hover{background:rgba(255,255,255,.32);}
+  .cf-rp-body{padding:16px 18px;overflow:auto;}
+  .cf-rp-btn{background:#4f6ef7;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:14px;cursor:pointer;}
+  .cf-rp-btn:hover{background:#3d5ae0;} .cf-rp-ghost{background:#eef1fa;color:#334;}
+  .cf-rp-full{width:100%;}
+  .cf-rp-hint{font-size:12px;color:#889;margin:12px 0;}
+  .cf-rp-setlist{list-style:none;margin:0;padding:0;}
+  .cf-rp-setitem{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #e3e8f2;border-radius:10px;margin-bottom:8px;cursor:pointer;transition:.12s;}
+  .cf-rp-setitem:hover{border-color:#b9c6ef;background:#f7f9ff;}
+  .cf-rp-nm{font-size:15px;font-weight:bold;color:#243;flex:1;}
+  .cf-rp-cnt{font-size:12px;color:#889;}
+  .cf-rp-del{background:none;border:0;color:#c0392b;font-size:14px;cursor:pointer;padding:4px 8px;border-radius:6px;}
+  .cf-rp-del:hover{background:#fee;}
+  .cf-rp-empty{padding:30px 10px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:10px;list-style:none;}
+  .cf-rp-backrow{margin-bottom:10px;}
+  .cf-rp-back{background:#eef1fa;color:#334;border:0;border-radius:7px;padding:8px 13px;font-size:13px;cursor:pointer;}
+  .cf-rp-back:hover{background:#e2e8f7;}
+  .cf-rp-title{font-size:18px;font-weight:bold;color:#243;margin:0 0 2px;}
+  .cf-rp-meta{font-size:12px;color:#889;margin:0 0 12px;}
+  .cf-rp-rollbar{display:flex;align-items:center;gap:10px;background:#f7f9ff;border:1px solid #d8e0f5;border-radius:10px;padding:12px 14px;margin-bottom:14px;}
+  .cf-rp-roll{background:#e67e22;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:bold;cursor:pointer;white-space:nowrap;}
+  .cf-rp-roll:hover{background:#d26c14;}
+  .cf-rp-rolltip{font-size:12px;color:#678;line-height:1.5;}
+  .cf-rp-stulist{list-style:none;margin:0;padding:0;max-height:40vh;overflow:auto;}
+  .cf-rp-stu{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #f0f3f7;cursor:pointer;border-radius:8px;}
+  .cf-rp-stu:hover{background:#f7f9ff;}
+  .cf-rp-name{font-size:15px;color:#243;flex:1;}
+  .cf-rp-sid{font-size:12px;color:#889;}
+  .cf-rp-status{font-size:12px;padding:3px 10px;border-radius:12px;font-weight:bold;}
+  .cf-rp-st-出勤{background:#e7f4f0;color:#1f6b5c;} .cf-rp-st-请假{background:#fff3d6;color:#9a7b1a;} .cf-rp-st-旷课{background:#fee;color:#c0392b;}
+  .cf-rp-import{position:fixed;inset:0;z-index:9600;background:rgba(20,28,45,.35);display:flex;align-items:center;justify-content:center;}
+  .cf-rp-import[hidden]{display:none;}
+  .cf-rp-importwin{width:420px;max-width:94vw;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;}
+  .cf-rp-importhead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #eef1f7;font-size:16px;font-weight:bold;color:#243;}
+  .cf-rp-importbody{padding:16px 18px;}
+  .cf-rp-field{display:block;margin:10px 0;} .cf-rp-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+  .cf-rp-field input,.cf-rp-field textarea{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:7px;padding:9px;font-size:13px;font-family:inherit;}
+  .cf-rp-importfoot{padding:12px 18px;border-top:1px solid #eef1f7;display:flex;gap:8px;justify-content:flex-end;}
+  .cf-rp-rolloverlay{position:fixed;inset:0;z-index:9700;background:rgba(20,28,45,.35);display:flex;align-items:center;justify-content:center;}
+  .cf-rp-rolloverlay[hidden]{display:none;}
+  .cf-rp-rollcard{background:#fff;border-radius:18px;padding:32px 40px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.4);}
+  .cf-rp-lbl{font-size:13px;color:#889;margin-bottom:6px;}
+  .cf-rp-who{font-size:42px;font-weight:bold;color:#4f6ef7;margin:6px 0 4px;line-height:1.2;}
+  .cf-rp-sid2{font-size:13px;color:#889;margin-bottom:16px;}
+
+  /* ===== 答题悬浮屏（居中，浮在教材上，无全屏黑遮罩） ===== */
+  .cf-quiz-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9400;
+    width:560px;max-width:94vw;max-height:84vh;display:flex;flex-direction:column;}
+  .cf-quiz-panel[hidden]{display:none;}
+  .cf-qz-card{background:#fff;border-radius:16px;box-shadow:0 18px 60px rgba(30,50,90,.35),0 2px 10px rgba(0,0,0,.12);
+    border:1px solid #e3e8f2;display:flex;flex-direction:column;overflow:hidden;}
+  .cf-qz-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;
+    background:linear-gradient(135deg,#4f6ef7,#3d5ae0);color:#fff;}
+  .cf-qz-head b{font-size:16px;}
+  .cf-qz-close{background:rgba(255,255,255,.18);border:0;color:#fff;font-size:20px;width:30px;height:30px;border-radius:8px;cursor:pointer;line-height:1;}
+  .cf-qz-close:hover{background:rgba(255,255,255,.32);}
+  .cf-qz-body{padding:16px 18px;overflow:auto;max-height:70vh;}
+  .cf-qz-sec{margin-bottom:6px;}
+  .cf-qz-h4{font-size:15px;color:#243;margin:12px 0 8px;}
+  .cf-qz-field{display:block;margin:10px 0;} .cf-qz-field>span{display:block;font-size:13px;color:#556;margin-bottom:5px;}
+  .cf-qz-field input,.cf-qz-field textarea,.cf-qz-field select{width:100%;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:7px;padding:9px;font-size:13px;font-family:inherit;}
+  .cf-qz-btn{background:#4f6ef7;color:#fff;border:0;border-radius:8px;padding:9px 15px;font-size:13px;cursor:pointer;}
+  .cf-qz-btn:hover{background:#3d5ae0;}
+  .cf-qz-btn.ghost{background:#eef1fa;color:#334;}
+  .cf-qz-btn.ghost:hover{background:#e2e8f7;}
+  .cf-qz-btn.sm{padding:5px 10px;font-size:12px;}
+  .cf-qz-btn.danger{background:#fee;color:#c0392b;}
+  .cf-qz-btn.danger:hover{background:#fbdcdc;}
+  .cf-qz-list{margin-top:6px;}
+  .cf-qz-item{border:1px solid #e3e8f2;border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+  .cf-qz-stem{font-size:14px;font-weight:bold;color:#243;margin-bottom:6px;}
+  .cf-qz-opts{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;}
+  .cf-qz-opt{font-size:13px;color:#556;}
+  .cf-qz-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .cf-qz-ans{font-size:12px;color:#1f6b5c;background:#e7f4f0;border-radius:6px;padding:3px 8px;font-weight:bold;}
+  .cf-qz-cnt{font-size:12px;color:#889;}
+  .cf-qz-sp{flex:1;}
+  .cf-qz-empty{padding:22px;text-align:center;color:#889;font-size:13px;border:1px dashed #ccd;border-radius:10px;margin:6px 0;}
+  .cf-qz-backrow{margin-bottom:10px;}
+  .cf-qz-stat-head{font-size:15px;font-weight:bold;color:#243;margin-bottom:4px;}
+  .cf-qz-stat-sub{font-size:12px;color:#889;margin-bottom:12px;}
+  .cf-qz-stats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;}
+  .cf-qz-stats.row .cf-qz-stat{flex:1;min-width:120px;}
+  .cf-qz-stat{background:#f0f3fb;border:1px solid #e3e8f2;border-radius:8px;padding:10px 14px;text-align:center;min-width:64px;}
+  .cf-qz-stat.ans{background:#e7f4f0;border-color:#bcddcf;}
+  .cf-qz-stat-k{display:block;font-size:12px;color:#556;margin-bottom:2px;}
+  .cf-qz-stat b{font-size:18px;color:#243;}
+  .cf-qz-stat-p{display:block;font-size:12px;color:#889;}
+  .cf-qz-hint{font-size:13px;color:#556;line-height:1.7;margin:8px 0;}
+  .cf-qz-hint.sub{font-size:12px;color:#889;}
+  .cf-qz-notify{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;
+    padding:9px 18px;border-radius:8px;z-index:9900;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);}
+  .cf-qz-notify.warn{background:#c0392b;}
+
+  /* ===== 题库悬浮屏（复用 .cf-quiz-panel 容器，新增库列表/上传样式） ===== */
+  .cf-qz-head-r{display:flex;align-items:center;gap:8px;}
+  .cf-qz-upload{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;
+    border-radius:7px;padding:5px 12px;font-size:13px;cursor:pointer;line-height:1.4;}
+  .cf-qz-upload:hover{background:rgba(255,255,255,.3);}
+  .cf-qb-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .cf-qb-count{font-size:13px;color:#889;flex:1;}
+  .cf-qb-sp{flex:1;}
+  .cf-qb-bank-list{display:flex;flex-direction:column;gap:8px;}
+  .cf-qb-bank{display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid #e3e8f2;
+    border-radius:10px;cursor:pointer;transition:.12s;}
+  .cf-qb-bank:hover{border-color:#b9c6ef;background:#f7f9ff;}
+  .cf-qb-bank-info{flex:1;}
+  .cf-qb-bank-name{font-size:15px;font-weight:bold;color:#243;margin-bottom:2px;}
+  .cf-qb-bank-meta{font-size:12px;color:#889;}
+  .cf-qb-q-list{display:flex;flex-direction:column;gap:10px;}
+  .cf-qb-question{border:1px solid #e3e8f2;border-radius:10px;padding:12px 14px;}
+  .cf-qb-q-stem{font-size:14px;font-weight:bold;color:#243;margin-bottom:6px;}
+  .cf-qb-q-opts{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;}
+  .cf-qb-q-foot{display:flex;align-items:center;gap:8px;}
+  .cf-rp-importclose{background:none;border:0;color:#889;font-size:20px;cursor:pointer;line-height:1;}
+  .cf-rp-importclose:hover{color:#334;}
+
+  /* ===== 答题屏「从题库选择」 ===== */
+  .cf-qz-banksrc{display:flex;align-items:center;gap:10px;background:#f7f9ff;border:1px solid #d8e0f5;
+    border-radius:9px;padding:10px 12px;margin:4px 0 10px;}
+  .cf-qz-banksrc-tip{font-size:12px;color:#889;}
+  .cf-qz-bank{border:1px solid #e3e8f2;border-radius:10px;margin-bottom:8px;overflow:hidden;}
+  .cf-qz-bank-top{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;}
+  .cf-qz-bank-top:hover{background:#f7f9ff;}
+  .cf-qz-bank-info{flex:1;}
+  .cf-qz-bank-name{font-size:15px;font-weight:bold;color:#243;margin-bottom:2px;}
+  .cf-qz-bank-meta{font-size:12px;color:#889;}
+  .cf-qz-bank-qs{border-top:1px solid #eef1f7;padding:6px 14px 10px;background:#fbfcfe;}
+  .cf-qz-bankq{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;margin-top:6px;}
+  .cf-qz-bankq:hover{background:#eef2ff;}
+  .cf-qz-bankq-stem{flex:1;font-size:13px;color:#334;}
+
+  /* ===== 弹幕悬浮框（透明，左侧竖条，直播弹幕风） ===== */
+  .cf-dm-panel{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:9400;
+    width:300px;max-width:90vw;height:60vh;max-height:520px;display:flex;flex-direction:column;
+    pointer-events:auto;}
+  .cf-dm-panel[hidden]{display:none;}
+  .cf-dm-panel-head{display:flex;align-items:center;gap:7px;padding:10px 12px;
+    background:rgba(31,45,77,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border-radius:12px 12px 0 0;color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.18);}
+  .cf-dm-panel-head b{font-size:14px;font-weight:bold;}
+  .cf-dm-dot{width:8px;height:8px;border-radius:50%;background:#2ed573;box-shadow:0 0 6px #2ed573;animation:cfDmPulse 1.2s ease-in-out infinite;}
+  @keyframes cfDmPulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .cf-dm-panel-head .cf-dm-panel-close{margin-left:auto;background:rgba(255,255,255,.16);border:0;color:#fff;
+    font-size:18px;width:26px;height:26px;border-radius:7px;cursor:pointer;line-height:1;}
+  .cf-dm-panel-head .cf-dm-panel-close:hover{background:rgba(255,255,255,.32);}
+  .cf-dm-panel-body{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;
+    background:rgba(20,28,45,.30);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    border-radius:0 0 12px 12px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.15);}
+  .cf-dm-panel-item{display:flex;flex-wrap:wrap;gap:2px 6px;padding:4px 6px;border-radius:6px;
+    font-size:13px;line-height:1.55;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);
+    animation:cfDmItemIn .4s ease-out;white-space:normal;word-break:break-word;}
+  .cf-dm-panel-item:hover{background:rgba(255,255,255,.10);}
+  @keyframes cfDmItemIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .cf-dm-panel-nick{font-weight:bold;white-space:nowrap;}
+  .cf-dm-panel-text{flex:1;min-width:0;}
+</style>
+</head>
+<body>
+<div class="topbar"><b>信息系统分析与设计 · 数字教材</b><span>ClassFlow 课堂互动 · 上课演示环境</span></div>
+<div class="stage">
+  <iframe src="https://dsdh-ar.github.io/ISAD/html教材/index.html" title="信息系统分析与设计 数字教材" allowfullscreen></iframe>
+</div>
+
+<script src="demo-cloud.js"></script>
+<script src="classflow.js"></script>
+<script src="roster-panel.js"></script>
+<script src="quiz-panel.js"></script>
+<script src="quiz-bank-panel.js"></script>
+<script src="danmaku-panel.js"></script>
+<script>
+/* 悬浮条六按钮：加图标、改文案；名单/答题/题库走悬浮屏，其余走 classflow.js 原生弹窗（全部浮在教材上，不跳页） */
+(function(){
+  var ICON = {
+    roster:"👥", live:"📝", danmaku:"📣", practice:"📚", archive:"📦"
+  };
+  var LABEL = {
+    live:"答题", practice:"题库"
+  };
+  function decorate(){
+    var btns = document.querySelectorAll('#cfDock .cf-tool');
+    for(var i=0;i<btns.length;i++){
+      var b = btns[i], key = b.getAttribute("data-cf");
+      if(key === "export"){ b.remove(); continue; } /* 删除上传按钮 */
+      if(!ICON[key]) continue;
+      var label = LABEL[key] || b.textContent.trim();
+      if(b.getAttribute("data-iconed") !== "1"){
+        b.setAttribute("data-iconed","1");
+        b.innerHTML = '<span class="cf-ico">'+ICON[key]+'</span><span>'+label+'</span>';
+      }
+    }
+  }
+  var tries = 0;
+  var timer = setInterval(function(){
+    if(document.querySelector('#cfDock .cf-tool')){ decorate(); clearInterval(timer); }
+    else if(++tries > 20){ clearInterval(timer); }
+  }, 200);
+
+  document.addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest('#cfDock .cf-tool') : null;
+    if(!btn) return;
+    var key = btn.getAttribute("data-cf");
+    /* 名单/答题/题库 走悬浮屏；其余按钮放行给 classflow.js 原生弹窗 */
+    if(key === "roster"){
+      e.preventDefault(); e.stopPropagation();
+      if(window.ClassFlowRosterPanel){ window.ClassFlowRosterPanel.open(); }
+    } else if(key === "live"){
+      e.preventDefault(); e.stopPropagation();
+      if(window.ClassFlowQuizPanel){ window.ClassFlowQuizPanel.open(); }
+    } else if(key === "practice"){
+      e.preventDefault(); e.stopPropagation();
+      if(window.ClassFlowQuizBankPanel){ window.ClassFlowQuizBankPanel.open(); }
+    } else if(key === "danmaku"){
+      e.preventDefault(); e.stopPropagation();
+      if(window.ClassFlowDanmakuPanel){ window.ClassFlowDanmakuPanel.toggle(); }
+    }
+  }, true);
+})();
+
+/* 练习入口：点击卡片让教材 iframe 直接翻到对应章节（在线教材） */
+(function(){
+  document.addEventListener("click", function(e){
+    var a = e.target.closest ? e.target.closest(".cf-practice-card") : null;
+    if(!a) return;
+    e.preventDefault();
+    var href = a.getAttribute("href") || "";
+    var parts = href.split("/");
+    var file = parts[parts.length - 1] || "index.html";
+    try { file = decodeURIComponent(file); } catch(err){}
+    /* 在教材 iframe 内跳转到对应章节页 */
+    var frame = document.querySelector(".stage iframe");
+    if(frame){ frame.src = "https://dsdh-ar.github.io/ISAD/html教材/" + file; }
+  }, true);
+})();
+</script>
+</body>
+</html>
