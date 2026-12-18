@@ -45,7 +45,7 @@
         '<div class="cf-rp-body">' +
           '<div class="cf-rp-view" data-rp-view="list">' +
             '<button type="button" class="cf-rp-btn cf-rp-full" data-rp="import">＋ 导入新名单</button>' +
-            '<p class="cf-rp-hint">每个名单可自行命名，点开即可标记考勤；状态默认「出勤」。</p>' +
+            '<p class="cf-rp-hint">点开名单标记考勤（默认出勤）；<b>右键名单</b>可重命名。</p>' +
             '<ul class="cf-rp-setlist"></ul>' +
           '</div>' +
           '<div class="cf-rp-view" data-rp-view="open" style="display:none">' +
@@ -77,6 +77,23 @@
       '</div>';
     document.body.appendChild(imp);
 
+    /* 重命名浮层 —— 挂在 body，复用导入窗样式 */
+    var ren = document.createElement("div");
+    ren.id = "cfRosterRename";
+    ren.className = "cf-rp-import";
+    ren.hidden = true;
+    ren.innerHTML =
+      '<div class="cf-rp-importwin">' +
+        '<div class="cf-rp-importhead"><span>✏️ 重命名名单</span><button type="button" class="cf-rp-back" data-rp="renamecancel">×</button></div>' +
+        '<div class="cf-rp-importbody">' +
+          '<label class="cf-rp-field"><span>新名称</span><input type="text" data-rp-reninput placeholder="输入新的班级/名单名称" maxlength="40"></label>' +
+          '<p class="cf-rp-hint" data-rp-renold style="margin:2px 0 0;"></p>' +
+        '</div>' +
+        '<div class="cf-rp-importfoot"><button type="button" class="cf-rp-btn cf-rp-ghost" data-rp="renamecancel2">取消</button>' +
+        '<button type="button" class="cf-rp-btn" data-rp="renamesave">保存</button></div>' +
+      '</div>';
+    document.body.appendChild(ren);
+
     /* 点名结果浮层 —— 挂在 body，独立定位 */
     var roll = document.createElement("div");
     roll.id = "cfRosterRoll";
@@ -89,7 +106,7 @@
       '<button type="button" class="cf-rp-btn cf-rp-ghost" data-rp="rollok">完成</button></div>';
     document.body.appendChild(roll);
 
-    wirePanel(wrap, imp, roll);
+    wirePanel(wrap, imp, roll, ren);
     return wrap;
   }
 
@@ -225,7 +242,25 @@
     alert(msg + "。确认无误后点「保存名单」。");
   }
 
-  function wirePanel(wrap, imp, roll){
+  function wirePanel(wrap, imp, roll, ren){
+    var renameIdx = -1;
+
+    /* 右键名单项 → 打开重命名浮层 */
+    wrap.addEventListener("contextmenu", function(e){
+      var item = e.target.closest ? e.target.closest(".cf-rp-setitem") : null;
+      if(!item) return; /* 不在名单项上，保留浏览器默认右键菜单 */
+      e.preventDefault();
+      renameIdx = parseInt(item.getAttribute("data-i"), 10);
+      var s = sets[renameIdx];
+      if(!s) return;
+      ren.querySelector('[data-rp-reninput]').value = s.name;
+      ren.querySelector('[data-rp-renold]').textContent = "原名称：" + s.name;
+      ren.hidden = false;
+      var input = ren.querySelector('[data-rp-reninput]');
+      input.focus();
+      input.select();
+    });
+
     wrap.addEventListener("click", function(e){
       var t = e.target;
       var act = t.closest ? t.closest("[data-rp]") : null;
@@ -315,6 +350,34 @@
       var a = act.getAttribute("data-rp");
       if(a === "rollagain"){ doRoll(); }
       else if(a === "rollok"){ roll.hidden = true; }
+    });
+
+    /* 重命名浮层事件 */
+    ren.addEventListener("click", function(e){
+      var t = e.target;
+      if(e.target === this){ this.hidden = true; return; }
+      var act = t.closest ? t.closest("[data-rp]") : null;
+      if(!act) return;
+      var a = act.getAttribute("data-rp");
+      if(a === "renamecancel" || a === "renamecancel2"){ ren.hidden = true; }
+      else if(a === "renamesave"){
+        var v = ren.querySelector('[data-rp-reninput]').value.trim();
+        if(!v){ alert("名称不能为空"); return; }
+        if(renameIdx < 0 || !sets[renameIdx]){ ren.hidden = true; return; }
+        sets[renameIdx].name = v;
+        saveSets(sets);
+        ren.hidden = true;
+        /* 若当前正打开这个名单，同步详情标题 */
+        if(currentIdx === renameIdx){
+          el("cfRosterPanel").querySelector(".cf-rp-title").textContent = v;
+        }
+        renderList();
+      }
+    });
+    /* 重命名输入框：回车保存、Esc 取消 */
+    ren.querySelector('[data-rp-reninput]').addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); ren.querySelector('[data-rp="renamesave"]').click(); }
+      else if(e.key === "Escape"){ ren.hidden = true; }
     });
   }
 
