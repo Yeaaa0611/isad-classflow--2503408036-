@@ -69,8 +69,8 @@
         '<div class="cf-rp-importhead"><span>导入名单</span><button type="button" class="cf-rp-back" data-rp="importcancel">×</button></div>' +
         '<div class="cf-rp-importbody">' +
           '<label class="cf-rp-field"><span>名单名称（可自定义）</span><input type="text" data-rp-setname placeholder="例如：1班、周二第1节…"></label>' +
-          '<label class="cf-rp-field"><span>粘贴名单（每行一人：学号,姓名 或 姓名）</span><textarea data-rp-setdata rows="8" placeholder="20260001,张雨&#10;20260002,李明"></textarea></label>' +
-          '<label class="cf-rp-field"><span>或选择文件（.csv / .tsv / .txt）</span><input type="file" data-rp-setfile accept=".csv,.tsv,.txt,text/csv"></label>' +
+          '<label class="cf-rp-field"><span>选择文件导入（支持 .xlsx / .xls / .csv，自动识别「学号」「姓名」列）</span><input type="file" data-rp-setfile accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv"></label>' +
+          '<label class="cf-rp-field"><span>或粘贴名单（每行一人：学号,姓名 或 姓名）</span><textarea data-rp-setdata rows="8" placeholder="20260001,张雨&#10;20260002,李明"></textarea></label>' +
         '</div>' +
         '<div class="cf-rp-importfoot"><button type="button" class="cf-rp-btn cf-rp-ghost" data-rp="importcancel2">取消</button>' +
         '<button type="button" class="cf-rp-btn" data-rp="importsave">保存名单</button></div>' +
@@ -171,6 +171,60 @@
     return out;
   }
 
+  /* 从 Excel 二维数组里识别「学号」「姓名」列，生成结构化名单 */
+  function parseExcel(rows, fname){
+    var imp = el("cfRosterImport");
+    var nameInput = imp.querySelector('[data-rp-setname]');
+    var dataInput = imp.querySelector('[data-rp-setdata]');
+
+    // 过滤空行
+    var grid = rows.filter(function(r){
+      return r && r.some(function(c){ return String(c).trim() !== ""; });
+    });
+    if(!grid.length){ alert("这个 Excel 里没有读到内容"); return; }
+
+    // 定位表头行：找同时含「学号」「姓名」的行；找不到就默认第一行是表头
+    var headerRow = -1, sidCol = -1, nameCol = -1;
+    for(var i=0;i<grid.length && i<10;i++){
+      var sid = -1, nm = -1;
+      grid[i].forEach(function(c, j){
+        var s = String(c).trim();
+        if(!s) return;
+        if(sid < 0 && /学号|编号|工号|账号|student\s*id|sid|no\.?/i.test(s)) sid = j;
+        if(nm < 0 && /姓名|名字|学生|name/i.test(s)) nm = j;
+      });
+      if(sid >= 0 || nm >= 0){ headerRow = i; sidCol = sid; nameCol = nm; break; }
+    }
+    if(headerRow < 0){ headerRow = 0; sidCol = 0; nameCol = grid[0].length > 1 ? 1 : -1; }
+
+    // 若只识别到「姓名」没识别到「学号」，尝试从剩余列里找形如学号的值
+    var start = headerRow + 1;
+    var list = [];
+    for(var r=start;r<grid.length;r++){
+      var row = grid[r];
+      var sid = sidCol >= 0 ? String(row[sidCol] == null ? "" : row[sidCol]).trim() : "";
+      var nm  = nameCol >= 0 ? String(row[nameCol] == null ? "" : row[nameCol]).trim() : "";
+      if(!nm) continue;
+      // 学号可能是数字，规范化（去掉 Excel 自动加的 .0）
+      if(sidCol < 0) sid = "";
+      if(sid && /^\d+(\.0+)?$/.test(sid)) sid = sid.replace(/\.0+$/, "");
+      list.push({ 学号:sid, 姓名:nm, 状态:"出勤" });
+    }
+
+    if(!list.length){ alert("没有识别到「学号 / 姓名」列，请确认 Excel 第一行是表头（含 学号、姓名 两列）"); return; }
+
+    // 回填到粘贴框预览（学号,姓名 每行一条），并自动用文件名做名单名
+    dataInput.value = list.map(function(x){ return x.学号 ? (x.学号 + "," + x.姓名) : x.姓名; }).join("\n");
+    if(!nameInput.value.trim()){
+      var base = (fname || "").replace(/\.[^.]+$/, "") || "导入名单";
+      nameInput.value = base;
+    }
+    var msg = "已识别 " + list.length + " 名学生";
+    if(sidCol < 0){ msg += "（未找到「学号」列，仅导入姓名）"; }
+    else if(nameCol < 0){ msg += "（未找到「姓名」列）"; }
+    alert(msg + "。确认无误后点「保存名单」。");
+  }
+
   function wirePanel(wrap, imp, roll){
     wrap.addEventListener("click", function(e){
       var t = e.target;
@@ -215,7 +269,7 @@
       else if(a === "importsave"){
         var name = imp.querySelector('[data-rp-setname]').value.trim() || "未命名名单";
         var text = imp.querySelector('[data-rp-setdata]').value;
-        if(!text.trim()){ alert("请先粘贴名单或选择文件"); return; }
+        if(!text.trim()){ alert("请先选择 Excel/文本文件，或粘贴名单"); return; }
         var list = parseLines(text);
         if(!list.length){ alert("没有读到有效行（每行：学号,姓名 或 姓名）"); return; }
         sets.push({ name:name, list:list });
@@ -227,9 +281,29 @@
     imp.querySelector('[data-rp-setfile]').addEventListener("change", function(e){
       var f = e.target.files && e.target.files[0];
       if(!f) return;
-      var r = new FileReader();
-      r.onload = function(){ imp.querySelector('[data-rp-setdata]').value = String(r.result || ""); };
-      r.readAsText(f, "UTF-8");
+      var name = (f.name || "").toLowerCase();
+      var isExcel = /\.(xlsx|xls)$/.test(name);
+      if(isExcel){
+        /* Excel：解析第一张工作表，按表头识别「学号」「姓名」列 */
+        var r = new FileReader();
+        r.onload = function(){
+          try {
+            var wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
+            var sn = wb.SheetNames[0];
+            var ws = wb.Sheets[sn];
+            var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+            parseExcel(rows, f.name);
+          } catch(err){
+            alert("解析 Excel 失败：" + (err && err.message ? err.message : err));
+          }
+        };
+        r.readAsArrayBuffer(f);
+        return;
+      }
+      /* 文本类：直接读入粘贴框 */
+      var rt = new FileReader();
+      rt.onload = function(){ imp.querySelector('[data-rp-setdata]').value = String(rt.result || ""); };
+      rt.readAsText(f, "UTF-8");
     });
 
     /* 点名结果浮层事件 */

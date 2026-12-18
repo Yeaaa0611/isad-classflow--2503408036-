@@ -235,6 +235,7 @@
 
 <script src="demo-cloud.js"></script>
 <script src="classflow.js"></script>
+<script src="xlsx.full.min.js"></script>
 <script src="roster-panel.js"></script>
 <script src="quiz-panel.js"></script>
 <script src="quiz-bank-panel.js"></script>
@@ -288,7 +289,7 @@
   }, true);
 })();
 
-/* 练习入口：点击卡片让教材 iframe 直接翻到对应章节（本地镜像，离线可用） */
+/* 练习入口：点击卡片让教材 iframe 直接翻到对应章节（在线教材） */
 (function(){
   document.addEventListener("click", function(e){
     var a = e.target.closest ? e.target.closest(".cf-practice-card") : null;
