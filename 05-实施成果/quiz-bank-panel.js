@@ -146,6 +146,12 @@
     });
     var fileInput = byId("cfQbDocFile");
     if(fileInput) fileInput.addEventListener("change", handleDocFileChange);
+    var typeSel = byId("cfQbType");
+    if(typeSel) typeSel.addEventListener("change", function(){
+      var isShort = this.value === "short";
+      byId("cfQbChoiceFields").style.display = isShort ? "none" : "";
+      byId("cfQbShortFields").style.display = isShort ? "" : "none";
+    });
   }
 
   /* ================= 文档识别 ================= */
@@ -157,28 +163,59 @@
     return 0;
   }
 
-  /* 题目数组 → 预览文本（每行一题：题干｜选项A｜…｜答案） */
+  /* 题型自动识别：有≥2个选项 → 选择题；否则（含题干提示或文本答案）→ 简答题 */
+  var SHORT_HINT = /简答|简述|论述|试述|说明|什么是|为什么|如何|怎样|谈谈|阐述|列举|计算题?/;
+  function detectType(stem, opts, ansText){
+    if(opts && opts.length >= 2) return "choice";
+    var a = String(ansText == null ? "" : ansText).trim();
+    if(SHORT_HINT.test(String(stem || "")) || a.length > 1) return "short";
+    return "short";
+  }
+  /* 规范化题目对象：兼容旧数据（无 type），保证 options 是数组、answer_index 是数字 */
+  function normQuestion(q){
+    q.options = q.options || [];
+    if(q.type !== "short" && q.type !== "choice") q.type = detectType(q.stem, q.options, q.answer_text);
+    if(q.type === "short"){
+      q.answer_text = q.answer_text == null ? "" : String(q.answer_text);
+      q.answer_index = 0;
+    } else {
+      if(typeof q.answer_index !== "number") q.answer_index = 0;
+    }
+    return q;
+  }
+
+  /* 题目数组 → 预览文本
+     选择题：题干｜选项A｜…｜答案   简答题：简答｜题干｜答案文本 */
   function questionsToPreview(qs){
     return qs.map(function(q){
+      if(q.type === "short") return "简答｜" + q.stem + "｜" + (q.answer_text || "");
       var parts = [q.stem].concat(q.options);
       parts.push("ABCD"[q.answer_index] || "A");
       return parts.join("｜");
     }).join("\n");
   }
 
-  /* 预览文本 → 题目数组（按 ｜ 或 | 分隔，最后一段是答案，第一段是题干） */
+  /* 预览文本 → 题目数组
+     选择题：题干｜选项A｜…｜答案   简答题：简答｜题干｜答案文本 */
   function previewToQuestions(text){
     var out = [];
     String(text || "").split(/\r?\n/).forEach(function(line){
       var t = line.trim();
       if(!t) return;
       var parts = t.replace(/\|/g, "｜").split("｜").map(function(x){ return x.trim(); });
+      /* 简答题：简答｜题干｜答案（答案可含 ｜，合并剩余段） */
+      if(/^简答(题)?$/.test(parts[0])){
+        var sStem = parts[1] || "";
+        var sAns = parts.slice(2).join("｜").trim();
+        if(sStem){ out.push(normQuestion({ type:"short", stem:sStem, options:[], answer_text:sAns })); }
+        return;
+      }
       if(parts.length < 3) return;
       var ans = parts.pop();
       var stem = parts.shift();
       var opts = parts.filter(function(x){ return x !== ""; });
       if(!stem || opts.length < 2) return;
-      out.push({ stem: stem, options: opts, answer_index: answerToIndex(ans, opts) });
+      out.push(normQuestion({ type:"choice", stem:stem, options:opts, answer_index:answerToIndex(ans, opts) }));
     });
     return out;
   }
@@ -202,6 +239,11 @@
       if(sc >= 0){ headerRow = i; stemCol = sc; optCols = oc; ansCol = ac; break; }
     }
     if(headerRow < 0){ headerRow = 0; stemCol = 0; optCols = [1, 2, 3, 4]; ansCol = 5; }
+    /* 检测是否有「题型」列 */
+    var typeCol = -1;
+    grid[headerRow].forEach(function(c, j){
+      if(/题型|类型|type/i.test(String(c == null ? "" : c).trim())) typeCol = j;
+    });
     var qs = [];
     for(var r = headerRow + 1; r < grid.length; r++){
       var row = grid[r];
@@ -215,8 +257,13 @@
         opts = optCols.map(function(j){ return String(row[j] == null ? "" : row[j]).trim(); }).filter(Boolean);
       }
       var ansRaw = ansCol >= 0 ? String(row[ansCol] == null ? "" : row[ansCol]).trim() : "";
-      if(opts.length < 2) continue;
-      qs.push({ stem: stem, options: opts, answer_index: answerToIndex(ansRaw, opts) });
+      var typeRaw = typeCol >= 0 ? String(row[typeCol] == null ? "" : row[typeCol]).trim() : "";
+      var isShort = /简答|问答|填空|主观|short/i.test(typeRaw) || (opts.length < 2 && ansRaw.length > 1);
+      if(isShort){
+        qs.push(normQuestion({ type:"short", stem:stem, options:[], answer_text:ansRaw }));
+      } else if(opts.length >= 2){
+        qs.push(normQuestion({ type:"choice", stem:stem, options:opts, answer_index:answerToIndex(ansRaw, opts) }));
+      }
     }
     return qs;
   }
@@ -229,6 +276,16 @@
     if(pipeCount >= Math.ceil(lines.length / 2)) return previewToQuestions(text);
 
     var qs = [], cur = null;
+    function flush(){
+      if(!cur) return;
+      var opts = cur.options.filter(Boolean);
+      if(opts.length >= 2){
+        qs.push(normQuestion({ type:"choice", stem:cur.stem, options:opts, answer_index:answerToIndex(cur.ansRaw || "", opts) }));
+      } else if(cur.ansRaw && cur.stem){
+        qs.push(normQuestion({ type:"short", stem:cur.stem, options:[], answer_text:cur.ansRaw }));
+      }
+      cur = null;
+    }
     lines.forEach(function(l){
       var mm = l.match(/^([A-Da-d])[.、．:：]\s*(.+)$/);
       if(mm){
@@ -237,17 +294,14 @@
       }
       var am = l.match(/^答案[:：]?\s*(.+)$/);
       if(am){
-        if(cur){ cur.answer_index = answerToIndex(am[1].trim(), cur.options); qs.push(cur); cur = null; }
+        if(cur){ cur.ansRaw = am[1].trim(); flush(); }
         return;
       }
       var sm = l.match(/^\d+[.、．]\s*(.+)$/);
-      if(sm){ if(cur && cur.options.length) qs.push(cur); cur = { stem: sm[1].trim(), options: [], answer_index: 0 }; return; }
+      if(sm){ flush(); cur = { stem: sm[1].trim(), options: [], ansRaw:"" }; return; }
       if(cur && !cur.stem) cur.stem = l;
     });
-    if(cur && cur.options.filter(Boolean).length >= 2){
-      cur.options = cur.options.filter(Boolean);
-      qs.push(cur);
-    }
+    flush();
     return qs;
   }
 
@@ -317,11 +371,20 @@
       return head + '<div class="cf-qz-empty">这个题库还没有题目，点左上角「＋ 上传」添加。</div>';
     }
     var list = bank.questions.map(function(q){
+      var isShort = q.type === "short";
+      var typeTag = '<span style="font-size:11px;padding:1px 8px;border-radius:10px;' +
+        (isShort ? 'background:#eef2ff;color:#3454d1;' : 'background:#e7f4f0;color:#1f6b5c;') + '">' +
+        (isShort ? '简答' : '选择') + '</span>';
+      var optHtml = isShort ? '' :
+        '<div class="cf-qb-q-opts">' + q.options.map(function(o, i){ return '<span class="cf-qz-opt">' + "ABCD"[i] + ". " + esc(o) + '</span>'; }).join("") + '</div>';
+      var ansHtml = isShort
+        ? '<span class="cf-qz-ans">参考答案：' + esc(q.answer_text || '（未填）') + '</span>'
+        : '<span class="cf-qz-ans">答案 ' + "ABCD"[q.answer_index] + '</span>';
       return '<div class="cf-qb-question">' +
-        '<div class="cf-qb-q-stem">' + esc(q.stem) + '</div>' +
-        '<div class="cf-qb-q-opts">' + q.options.map(function(o, i){ return '<span class="cf-qz-opt">' + "ABCD"[i] + ". " + esc(o) + '</span>'; }).join("") + '</div>' +
+        '<div class="cf-qb-q-stem">' + typeTag + ' ' + esc(q.stem) + '</div>' +
+        optHtml +
         '<div class="cf-qb-q-foot">' +
-          '<span class="cf-qz-ans">答案 ' + "ABCD"[q.answer_index] + '</span>' +
+          ansHtml +
           '<span class="cf-qb-sp"></span>' +
           '<button type="button" class="cf-qz-btn sm danger" data-qb="delQuestion" data-bid="' + bank.id + '" data-qid="' + q.id + '">删除</button>' +
         '</div>' +
@@ -371,19 +434,29 @@
               '<textarea id="cfQbDocPreview" rows="5" placeholder="选择文档后自动识别，这里可核对或修改"></textarea>' +
             '</label>' +
             '<button type="button" class="cf-qz-btn" data-qb-upload="batch" style="width:100%;">批量导入识别的题目</button>' +
-            '<div id="cfQbDocTip" style="font-size:12px;color:#889;margin-top:6px;line-height:1.6;">Excel 首行建议为表头：题干｜选项A｜选项B｜选项C｜选项D｜答案；答案可填 A/B/C/D 或选项文字。</div>' +
+            '<div id="cfQbDocTip" style="font-size:12px;color:#889;margin-top:6px;line-height:1.6;">选择题首行表头：题干｜选项A｜选项B｜选项C｜选项D｜答案；简答题：题干｜答案文本（或用「题型」列标注简答）。文件会自动识别题型。</div>' +
           '</div>' +
           '<div style="text-align:center;color:#889;font-size:12px;margin:8px 0;">— 或手动添加单题 —</div>' +
 
+          '<label class="cf-rp-field"><span>题型</span>' +
+            '<select id="cfQbType"><option value="choice">选择题</option><option value="short">简答题</option></select>' +
+          '</label>' +
           '<label class="cf-rp-field"><span>题干</span>' +
             '<textarea id="cfQbStem" rows="2" maxlength="500" placeholder="例如：需求分析阶段的核心产出是什么？"></textarea>' +
           '</label>' +
-          '<label class="cf-rp-field"><span>选项（每行一个，对应 A/B/C/D）</span>' +
-            '<textarea id="cfQbOpts" rows="4" placeholder="需求规格说明书&#10;项目计划&#10;测试报告&#10;用户手册"></textarea>' +
-          '</label>' +
-          '<label class="cf-rp-field"><span>正确答案</span>' +
-            '<select id="cfQbAnswer"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>' +
-          '</label>' +
+          '<div id="cfQbChoiceFields">' +
+            '<label class="cf-rp-field"><span>选项（每行一个，对应 A/B/C/D）</span>' +
+              '<textarea id="cfQbOpts" rows="4" placeholder="需求规格说明书&#10;项目计划&#10;测试报告&#10;用户手册"></textarea>' +
+            '</label>' +
+            '<label class="cf-rp-field"><span>正确答案</span>' +
+              '<select id="cfQbAnswer"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>' +
+            '</label>' +
+          '</div>' +
+          '<div id="cfQbShortFields" style="display:none;">' +
+            '<label class="cf-rp-field"><span>参考答案（文本）</span>' +
+              '<textarea id="cfQbAnsText" rows="3" placeholder="输入简答/论述题的参考答案要点"></textarea>' +
+            '</label>' +
+          '</div>' +
         '</div>' +
         '<div class="cf-rp-importfoot">' +
           '<button type="button" class="cf-qz-btn ghost" data-qb-upload="cancel">取消</button>' +
@@ -424,12 +497,16 @@
     ensureUpload();
     refreshBankSelect(currentBankId);
     byId("cfQbNewName").value = "";
+    byId("cfQbType").value = "choice";
     byId("cfQbStem").value = "";
     byId("cfQbOpts").value = "";
     byId("cfQbAnswer").value = "0";
+    byId("cfQbAnsText").value = "";
+    byId("cfQbChoiceFields").style.display = "";
+    byId("cfQbShortFields").style.display = "none";
     byId("cfQbDocFile").value = "";
     byId("cfQbDocPreview").value = "";
-    byId("cfQbDocTip").textContent = "Excel 首行建议为表头：题干｜选项A｜选项B｜选项C｜选项D｜答案；答案可填 A/B/C/D 或选项文字。";
+    byId("cfQbDocTip").textContent = "选择题首行表头：题干｜选项A｜选项B｜选项C｜选项D｜答案；简答题：题干｜答案文本（或用「题型」列标注简答）。文件会自动识别题型。";
     uploadWin.hidden = false;
   }
 
@@ -471,16 +548,25 @@
     if(act !== "save") return;
     data = loadData();
     var stem = byId("cfQbStem").value.trim();
-    var opts = byId("cfQbOpts").value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
-    var ans = parseInt(byId("cfQbAnswer").value, 10);
-
+    var qType = byId("cfQbType").value;
     if(!stem){ notify("请输入题干", true); return; }
-    if(opts.length < 2){ notify("至少填写两个选项", true); return; }
+
+    var newQ;
+    if(qType === "short"){
+      var ansText = byId("cfQbAnsText").value.trim();
+      if(!ansText){ notify("请输入参考答案", true); return; }
+      newQ = normQuestion({ type:"short", stem:stem, options:[], answer_text:ansText });
+    } else {
+      var opts = byId("cfQbOpts").value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+      if(opts.length < 2){ notify("至少填写两个选项", true); return; }
+      newQ = normQuestion({ type:"choice", stem:stem, options:opts, answer_index:parseInt(byId("cfQbAnswer").value, 10) });
+    }
 
     var targetBank = resolveTargetBank(data);
     if(!targetBank) return;
 
-    targetBank.questions.push({ id: nextQid(targetBank), stem: stem, options: opts, answer_index: ans });
+    newQ.id = nextQid(targetBank);
+    targetBank.questions.push(newQ);
     saveData(data);
     currentBankId = targetBank.id;
     uploadWin.hidden = true;

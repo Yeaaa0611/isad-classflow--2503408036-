@@ -156,6 +156,13 @@
     if(!box.hidden){ box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
     box.innerHTML = bank.questions.map(function(q){
+      var isShort = q.type === "short";
+      if(isShort){
+        return '<div class="cf-qz-bankq" style="opacity:.75;cursor:default;">' +
+          '<span class="cf-qz-bankq-stem"><span style="font-size:11px;padding:1px 7px;border-radius:10px;background:#eef2ff;color:#3454d1;">简答</span> ' + esc(q.stem) + '</span>' +
+          '<span class="cf-qz-ans">参考：' + esc(q.answer_text || '—') + '</span>' +
+        '</div>';
+      }
       return '<div class="cf-qz-bankq" data-qz="pickQuestion" data-stem="' + esc(q.stem) + '" data-opts="' + esc(q.options.join("\n")) + '" data-ans="' + q.answer_index + '">' +
         '<span class="cf-qz-bankq-stem">' + esc(q.stem) + '</span>' +
         '<span class="cf-qz-ans">答案 ' + "ABCD"[q.answer_index] + '</span>' +
@@ -171,15 +178,17 @@
     if(!bank || !bank.questions.length){ notify("该题库没有题目", true); return; }
     var maxId = 0;
     data.questions.forEach(function(q){ if(q.id > maxId) maxId = q.id; });
-    var added = 0;
+    var added = 0, skipped = 0;
     bank.questions.forEach(function(q){
+      /* 简答题不参与选择题模拟作答/统计，发布时跳过 */
+      if(q.type === "short" || !q.options || q.options.length < 2){ skipped++; return; }
       maxId++;
       data.questions.push({ id: maxId, stem: q.stem, options: q.options.slice(), answer_index: q.answer_index });
       added++;
     });
     saveData(data);
     renderBody(data, "list");
-    notify("已发布「" + bank.name + "」整库 " + added + " 题");
+    notify("已发布「" + bank.name + "」整库 " + added + " 题" + (skipped ? "（跳过 " + skipped + " 道简答题）" : ""));
   }
 
   /* 从题库选某题：回填发布表单 */
