@@ -391,6 +391,21 @@
         '</div>' +
       '</div>';
     document.body.appendChild(uploadWin);
+
+    /* 限高 + 内容区滚动：弹窗再长也不会把顶部×顶出视口，随时能关掉 */
+    var win = uploadWin.querySelector(".cf-rp-importwin");
+    win.style.maxHeight = "88vh";
+    win.style.display = "flex";
+    win.style.flexDirection = "column";
+    var head = uploadWin.querySelector(".cf-rp-importhead");
+    var foot = uploadWin.querySelector(".cf-rp-importfoot");
+    var body = uploadWin.querySelector(".cf-rp-importbody");
+    head.style.flexShrink = "0";
+    foot.style.flexShrink = "0";
+    body.style.overflowY = "auto";
+    body.style.flex = "1 1 auto";
+    body.style.minHeight = "0";
+
     wireUpload();
     return uploadWin;
   }
