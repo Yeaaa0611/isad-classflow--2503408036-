@@ -157,9 +157,15 @@
   /* ================= 文档识别 ================= */
   function answerToIndex(ans, opts){
     var a = String(ans == null ? "" : ans).trim();
-    if(/^[A-Da-d]$/.test(a)) return a.toUpperCase().charCodeAt(0) - 65;
-    if(/^[1-4]$/.test(a)) return parseInt(a, 10) - 1;
-    for(var i = 0; i < opts.length; i++){ if(opts[i] === a) return i; }
+    /* 形如「C　由相互联系…」：答案字母后紧跟答案文本，先取开头字母/序号 */
+    var m = a.match(/^([A-Da-d])(?:[\s\u3000.、．:：]|$)/);
+    if(m) return m[1].toUpperCase().charCodeAt(0) - 65;
+    var n = a.match(/^([1-4])(?:[\s\u3000.、．:：]|$)/);
+    if(n) return parseInt(n[1], 10) - 1;
+    /* 去掉「A. 」类前缀后再与选项文本精确匹配 / 包含匹配 */
+    var cleaned = a.replace(/^(?:[A-Da-d1-4])[\s\u3000.、．:：]+/, "").trim();
+    for(var i = 0; i < opts.length; i++){ if(opts[i] === a || opts[i] === cleaned) return i; }
+    for(var i = 0; i < opts.length; i++){ if(cleaned && cleaned.indexOf(opts[i]) >= 0) return i; }
     return 0;
   }
 
@@ -297,7 +303,8 @@
         if(cur){ cur.ansRaw = am[1].trim(); flush(); }
         return;
       }
-      var sm = l.match(/^\d+[.、．]\s*(.+)$/);
+      /* 题干编号：支持「1.」单选与「S01.」主观题/简答题（字母前缀+数字） */
+      var sm = l.match(/^(?:[A-Za-z]\s*)?\d+[.、．]\s*(.+)$/);
       if(sm){ flush(); cur = { stem: sm[1].trim(), options: [], ansRaw:"" }; return; }
       if(cur && !cur.stem) cur.stem = l;
     });
