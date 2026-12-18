@@ -144,6 +144,145 @@
       var ub = t.closest ? t.closest("[data-qb-upload]") : null;
       if(ub) handleUploadClick(ub.getAttribute("data-qb-upload"));
     });
+    var fileInput = byId("cfQbDocFile");
+    if(fileInput) fileInput.addEventListener("change", handleDocFileChange);
+  }
+
+  /* ================= 文档识别 ================= */
+  function answerToIndex(ans, opts){
+    var a = String(ans == null ? "" : ans).trim();
+    if(/^[A-Da-d]$/.test(a)) return a.toUpperCase().charCodeAt(0) - 65;
+    if(/^[1-4]$/.test(a)) return parseInt(a, 10) - 1;
+    for(var i = 0; i < opts.length; i++){ if(opts[i] === a) return i; }
+    return 0;
+  }
+
+  /* 题目数组 → 预览文本（每行一题：题干｜选项A｜…｜答案） */
+  function questionsToPreview(qs){
+    return qs.map(function(q){
+      var parts = [q.stem].concat(q.options);
+      parts.push("ABCD"[q.answer_index] || "A");
+      return parts.join("｜");
+    }).join("\n");
+  }
+
+  /* 预览文本 → 题目数组（按 ｜ 或 | 分隔，最后一段是答案，第一段是题干） */
+  function previewToQuestions(text){
+    var out = [];
+    String(text || "").split(/\r?\n/).forEach(function(line){
+      var t = line.trim();
+      if(!t) return;
+      var parts = t.replace(/\|/g, "｜").split("｜").map(function(x){ return x.trim(); });
+      if(parts.length < 3) return;
+      var ans = parts.pop();
+      var stem = parts.shift();
+      var opts = parts.filter(function(x){ return x !== ""; });
+      if(!stem || opts.length < 2) return;
+      out.push({ stem: stem, options: opts, answer_index: answerToIndex(ans, opts) });
+    });
+    return out;
+  }
+
+  /* Excel 二维数组 → 题目数组 */
+  function parseQuestionsFromExcel(rows){
+    var grid = (rows || []).filter(function(r){
+      return r && r.some(function(c){ return String(c == null ? "" : c).trim() !== ""; });
+    });
+    if(!grid.length) return [];
+    var headerRow = -1, stemCol = -1, optCols = [], ansCol = -1;
+    for(var i = 0; i < grid.length && i < 10; i++){
+      var sc = -1, oc = [], ac = -1;
+      grid[i].forEach(function(c, j){
+        var s = String(c == null ? "" : c).trim();
+        if(!s) return;
+        if(/答案|answer/i.test(s)){ if(ac < 0) ac = j; }
+        else if(/题干|题目|问题|question|stem/i.test(s)){ if(sc < 0) sc = j; }
+        else if(/^选项|^option|^[A-Da-d]$/i.test(s)){ oc.push(j); }
+      });
+      if(sc >= 0){ headerRow = i; stemCol = sc; optCols = oc; ansCol = ac; break; }
+    }
+    if(headerRow < 0){ headerRow = 0; stemCol = 0; optCols = [1, 2, 3, 4]; ansCol = 5; }
+    var qs = [];
+    for(var r = headerRow + 1; r < grid.length; r++){
+      var row = grid[r];
+      var stem = stemCol >= 0 ? String(row[stemCol] == null ? "" : row[stemCol]).trim() : "";
+      if(!stem) continue;
+      var opts = [];
+      if(optCols.length === 1){
+        var cell = String(row[optCols[0]] == null ? "" : row[optCols[0]]);
+        opts = cell.split(/[|｜\/、\r\n]+/).map(function(x){ return x.trim(); }).filter(Boolean);
+      } else {
+        opts = optCols.map(function(j){ return String(row[j] == null ? "" : row[j]).trim(); }).filter(Boolean);
+      }
+      var ansRaw = ansCol >= 0 ? String(row[ansCol] == null ? "" : row[ansCol]).trim() : "";
+      if(opts.length < 2) continue;
+      qs.push({ stem: stem, options: opts, answer_index: answerToIndex(ansRaw, opts) });
+    }
+    return qs;
+  }
+
+  /* 纯文本 → 题目数组：优先按行分隔符，否则按「题干/A./答案：」块解析 */
+  function parseQuestionsFromText(text){
+    var lines = String(text || "").split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    if(!lines.length) return [];
+    var pipeCount = lines.filter(function(l){ return l.indexOf("｜") >= 0 || l.indexOf("|") >= 0; }).length;
+    if(pipeCount >= Math.ceil(lines.length / 2)) return previewToQuestions(text);
+
+    var qs = [], cur = null;
+    lines.forEach(function(l){
+      var mm = l.match(/^([A-Da-d])[.、．:：]\s*(.+)$/);
+      if(mm){
+        if(cur){ cur.options[mm[1].toUpperCase().charCodeAt(0) - 65] = mm[2].trim(); }
+        return;
+      }
+      var am = l.match(/^答案[:：]?\s*(.+)$/);
+      if(am){
+        if(cur){ cur.answer_index = answerToIndex(am[1].trim(), cur.options); qs.push(cur); cur = null; }
+        return;
+      }
+      var sm = l.match(/^\d+[.、．]\s*(.+)$/);
+      if(sm){ if(cur && cur.options.length) qs.push(cur); cur = { stem: sm[1].trim(), options: [], answer_index: 0 }; return; }
+      if(cur && !cur.stem) cur.stem = l;
+    });
+    if(cur && cur.options.filter(Boolean).length >= 2){
+      cur.options = cur.options.filter(Boolean);
+      qs.push(cur);
+    }
+    return qs;
+  }
+
+  function handleDocFileChange(e){
+    var f = e.target.files && e.target.files[0];
+    if(!f) return;
+    var name = (f.name || "").toLowerCase();
+    var tip = byId("cfQbDocTip");
+    function apply(qs){
+      if(!qs.length){
+        byId("cfQbDocPreview").value = "";
+        tip.textContent = "未能从「" + f.name + "」识别到题目，请检查格式（首行表头：题干｜选项A｜…｜答案）。";
+        return;
+      }
+      byId("cfQbDocPreview").value = questionsToPreview(qs);
+      tip.textContent = "已从「" + f.name + "」识别 " + qs.length + " 道题，核对后点「批量导入识别的题目」。";
+      notify("识别到 " + qs.length + " 道题");
+    }
+    if(/\.(xlsx|xls)$/.test(name)){
+      if(typeof XLSX === "undefined"){ notify("Excel 解析库未加载", true); return; }
+      var r = new FileReader();
+      r.onload = function(){
+        try {
+          var wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+          apply(parseQuestionsFromExcel(rows));
+        } catch(err){ notify("解析 Excel 失败：" + (err && err.message ? err.message : err), true); }
+      };
+      r.readAsArrayBuffer(f);
+    } else {
+      var rt = new FileReader();
+      rt.onload = function(){ apply(parseQuestionsFromText(String(rt.result || ""))); };
+      rt.readAsText(f, "UTF-8");
+    }
   }
 
   /* ================= 视图渲染 ================= */
@@ -221,6 +360,21 @@
           '<label class="cf-rp-field"><span>新建题库名称（留空则用上方所选）</span>' +
             '<input id="cfQbNewName" type="text" maxlength="40" placeholder="例如：第3章 需求分析">' +
           '</label>' +
+
+          /* 文档批量导入区 */
+          '<div id="cfQbDocBox" style="border:1px solid #d8e0f5;background:#f7f9ff;border-radius:9px;padding:10px 12px;margin:10px 0;">' +
+            '<div style="font-size:13px;font-weight:bold;color:#3454d1;margin-bottom:6px;">📄 文档批量导入（自动识别题目）</div>' +
+            '<label class="cf-rp-field"><span>选择文档（Excel .xlsx/.xls 或 文本 .txt/.csv）</span>' +
+              '<input type="file" id="cfQbDocFile" accept=".xlsx,.xls,.txt,.csv,text/csv">' +
+            '</label>' +
+            '<label class="cf-rp-field"><span>识别结果预览（每行一题：题干｜选项A｜选项B｜选项C｜选项D｜答案，可核对修改）</span>' +
+              '<textarea id="cfQbDocPreview" rows="5" placeholder="选择文档后自动识别，这里可核对或修改"></textarea>' +
+            '</label>' +
+            '<button type="button" class="cf-qz-btn" data-qb-upload="batch" style="width:100%;">批量导入识别的题目</button>' +
+            '<div id="cfQbDocTip" style="font-size:12px;color:#889;margin-top:6px;line-height:1.6;">Excel 首行建议为表头：题干｜选项A｜选项B｜选项C｜选项D｜答案；答案可填 A/B/C/D 或选项文字。</div>' +
+          '</div>' +
+          '<div style="text-align:center;color:#889;font-size:12px;margin:8px 0;">— 或手动添加单题 —</div>' +
+
           '<label class="cf-rp-field"><span>题干</span>' +
             '<textarea id="cfQbStem" rows="2" maxlength="500" placeholder="例如：需求分析阶段的核心产出是什么？"></textarea>' +
           '</label>' +
@@ -258,14 +412,49 @@
     byId("cfQbStem").value = "";
     byId("cfQbOpts").value = "";
     byId("cfQbAnswer").value = "0";
+    byId("cfQbDocFile").value = "";
+    byId("cfQbDocPreview").value = "";
+    byId("cfQbDocTip").textContent = "Excel 首行建议为表头：题干｜选项A｜选项B｜选项C｜选项D｜答案；答案可填 A/B/C/D 或选项文字。";
     uploadWin.hidden = false;
+  }
+
+  /* 确定目标库：优先新建名，其次下拉选中；返回 null 表示配置有误 */
+  function resolveTargetBank(data){
+    var newName = byId("cfQbNewName").value.trim();
+    if(newName){
+      var bank = { id: Date.now(), name: newName, questions: [] };
+      data.banks.push(bank);
+      return bank;
+    }
+    var selId = byId("cfQbBankSelect").value;
+    var target = findBank(data, selId);
+    if(!target) notify("请选择题库或填写新建题库名称", true);
+    return target;
+  }
+
+  function nextQid(bank){
+    return bank.questions.length ? (Math.max.apply(null, bank.questions.map(function(q){ return q.id; })) + 1) : 1;
   }
 
   function handleUploadClick(act){
     if(act === "cancel"){ uploadWin.hidden = true; return; }
+    if(act === "batch"){
+      var data = loadData();
+      var qs = previewToQuestions(byId("cfQbDocPreview").value);
+      if(!qs.length){ notify("没有识别到有效题目，请核对预览内容", true); return; }
+      var target = resolveTargetBank(data);
+      if(!target) return;
+      var qid = nextQid(target);
+      qs.forEach(function(q){ q.id = qid++; target.questions.push(q); });
+      saveData(data);
+      currentBankId = target.id;
+      uploadWin.hidden = true;
+      renderBody();
+      notify("已批量导入 " + qs.length + " 道题到「" + target.name + "」");
+      return;
+    }
     if(act !== "save") return;
-    var data = loadData();
-    var newName = byId("cfQbNewName").value.trim();
+    data = loadData();
     var stem = byId("cfQbStem").value.trim();
     var opts = byId("cfQbOpts").value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
     var ans = parseInt(byId("cfQbAnswer").value, 10);
@@ -273,19 +462,10 @@
     if(!stem){ notify("请输入题干", true); return; }
     if(opts.length < 2){ notify("至少填写两个选项", true); return; }
 
-    /* 确定目标库：优先新建名，其次下拉选中 */
-    var targetBank = null;
-    if(newName){
-      targetBank = { id: Date.now(), name: newName, questions: [] };
-      data.banks.push(targetBank);
-    } else {
-      var selId = byId("cfQbBankSelect").value;
-      targetBank = findBank(data, selId);
-      if(!targetBank){ notify("请选择题库或填写新建题库名称", true); return; }
-    }
+    var targetBank = resolveTargetBank(data);
+    if(!targetBank) return;
 
-    var qid = targetBank.questions.length ? (Math.max.apply(null, targetBank.questions.map(function(q){ return q.id; })) + 1) : 1;
-    targetBank.questions.push({ id: qid, stem: stem, options: opts, answer_index: ans });
+    targetBank.questions.push({ id: nextQid(targetBank), stem: stem, options: opts, answer_index: ans });
     saveData(data);
     currentBankId = targetBank.id;
     uploadWin.hidden = true;
