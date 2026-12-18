@@ -40,7 +40,7 @@
     rosterView: {filter:"全部", keyword:""},
     xlsxPromise: null,
     githubToken: "",
-    live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[]},
+    live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[], answered:{}},
     /* 归档运行时状态：会话标识用于代答识别；lastStats 供 CSV 导出复用 */
     archive: {sessionId:"", lessonId:"", lastStats:null},
     /* 课堂码演示模式的一次性令牌已移至 classflow-cloud.js 会话层 */
@@ -786,6 +786,36 @@
     if(checked) mode = checked.value;
     if(mode === "append" && !hasRoster()) mode = "replace";
 
+    /* ---- 导入校验（P5 / FR-02 / US-1 AC2）：重复学号、非法学号、专业缺失，定位行号并阻断 ---- */
+    var ISSUE_LIMIT = 20;
+    var issues = [];
+    function addIssue(idx, reason){
+      if(issues.length < ISSUE_LIMIT){
+        /* 有表头时数据首行对应文件第 2 行 */
+        issues.push({ line: idx + 1 + (parsed.hasHeader ? 1 : 0), reason: reason });
+      }
+    }
+    var rowSeen = {};
+    parsed.rows.forEach(function(row, idx){
+      var sid = mapping.学号 !== undefined ? trim(row[mapping.学号]) : "";
+      var name = mapping.姓名 !== undefined ? trim(row[mapping.姓名]) : "";
+      if(!sid && !name) return; /* 全空行跳过，不校验 */
+      if(sid){
+        if(!/^[A-Za-z0-9\-_]{4,24}$/.test(sid)){
+          addIssue(idx, "学号“" + sid + "”格式非法（需 4–24 位字母/数字/连字符）");
+        }
+        if(rowSeen[sid]) addIssue(idx, "学号“" + sid + "”重复");
+        rowSeen[sid] = true;
+      }
+      if(mapping.专业 !== undefined && !trim(row[mapping.专业])){
+        addIssue(idx, "专业缺失");
+      }
+    });
+    if(issues.length){
+      showImportIssues(issues);
+      return;
+    }
+
     var list = mode === "append" ? state.roster.学生.slice() : [];
     var seen = {};
     list.forEach(function(s){ if(s.学号) seen[String(s.学号)] = true; });
@@ -818,6 +848,24 @@
     var json = rosterJson();
     downloadJson(json);
     showImportSuccess(added, json);
+  }
+  /* 导入校验未通过：在预览区列出问题行号并阻断写入（FR-02 / US-1 AC2） */
+  function showImportIssues(issues){
+    var box = byId("cfPreview");
+    if(!box) return;
+    var rows = issues.map(function(it){
+      return "<li>第 " + it.line + " 行：" + esc(it.reason) + "</li>";
+    }).join("");
+    var more = issues.length >= 20 ? "<li class=\"cf-sub\">… 问题较多，仅显示前 20 条</li>" : "";
+    box.innerHTML =
+      '<div class="cf-import-issues" style="border:1px solid #e6b0b0;background:#fff5f5;color:#a33;border-radius:8px;padding:12px 14px;margin-bottom:10px;">' +
+        "<b>导入已阻断：发现 " + issues.length + " 处问题</b>" +
+        '<ul style="margin:8px 0 0;padding-left:20px;line-height:1.7;">' + rows + more + "</ul>" +
+        '<p class="cf-sub" style="margin:8px 0 0;">请修正原文件中的对应行后重新上传；未写入任何数据。</p>' +
+      "</div>";
+    box.hidden = false;
+    toast("导入被阻断：发现 " + issues.length + " 处数据问题", "warn");
+    box.scrollIntoView({behavior:"smooth", block:"nearest"});
   }
   function showImportSuccess(added, json){
     var m = state.modal;
@@ -995,12 +1043,29 @@
     if(state.live.dmStop){ state.live.dmStop(); state.live.dmStop = null; }
     if(state.live.qStop){ state.live.qStop(); state.live.qStop = null; }
   }
+  /* 增量游标持久化到会话存储（FR-17 / P3）：按课堂号隔离，刷新后不重复拉取历史。
+     存 sessionStorage 而非内存：关页/刷新保留，换课堂号因 room 不同自动归零。 */
+  var CURSOR_KEY = "isad_classflow_live_cursor_v1";
+  function loadCursor(room){
+    try {
+      var c = JSON.parse(sessionStorage.getItem(CURSOR_KEY) || "null");
+      if(c && c.room === room){
+        return { dm: parseInt(c.lastDm, 10) || 0, q: parseInt(c.lastQ, 10) || 0 };
+      }
+    } catch(e){}
+    return { dm: 0, q: 0 };
+  }
+  function saveCursor(room, dm, q){
+    try { sessionStorage.setItem(CURSOR_KEY, JSON.stringify({room:room, lastDm:dm, lastQ:q})); } catch(e){}
+  }
   function startLiveSync(){
     stopLiveSync();
     var id = liveIdentity();
     if(!id || !hasCloud()) return;
-    state.live.lastDm = 0;
-    state.live.lastQ = 0;
+    var room = id.room || cloud().config.defaultRoom;
+    var cursor = loadCursor(room);
+    state.live.lastDm = cursor.dm;
+    state.live.lastQ = cursor.q;
     state.live.dmStop = cloud().poll(function(){
       return cloud().fetchDanmaku(state.live.lastDm).then(function(rows){
         if(!rows.length) return;
@@ -1008,6 +1073,7 @@
           state.live.lastDm = Math.max(state.live.lastDm, r.id);
           if(r.visible !== false && (id.role === "teacher" || r.nickname !== id.nickname)) shoot(r.content);
         });
+        saveCursor(room, state.live.lastDm, state.live.lastQ);
         if(id.role === "teacher") refreshTeacherList();
       });
     });
@@ -1015,6 +1081,7 @@
       return cloud().fetchQuestions(state.live.lastQ).then(function(rows){
         if(!rows.length) return;
         rows.forEach(function(r){ state.live.lastQ = Math.max(state.live.lastQ, r.id); });
+        saveCursor(room, state.live.lastDm, state.live.lastQ);
         if(id.role === "student") showIncomingQuestion(rows[rows.length - 1]);
         else refreshTeacherList();
       });
@@ -1439,26 +1506,64 @@
     var text = f.value.trim();
     cloud().sendDanmaku(text).then(function(){ f.value = ""; shoot(text); f.focus(); }).catch(function(err){ toast(err.message, "warn"); });
   }
+  /* 作答幂等（FR-14 / P3 / NFR-10）：同一课堂同一题只提交一次，刷新后仍生效。
+     存 sessionStorage 而非仅内存：关页重进不产生重复答卷；detectDuplicates 仍可分析历史归档数据。 */
+  var ANSWERED_KEY = "isad_classflow_answered_v1";
+  function answeredKey(qid){
+    var id = liveIdentity();
+    return (id && id.room ? id.room : "ISAD") + ":" + qid;
+  }
+  function isAnswered(qid){
+    var key = answeredKey(qid);
+    if(state.live.answered[key] !== undefined) return true;
+    try {
+      var m = JSON.parse(sessionStorage.getItem(ANSWERED_KEY) || "{}");
+      return m[key] !== undefined;
+    } catch(e){ return false; }
+  }
+  function markAnswered(qid, idx){
+    var key = answeredKey(qid);
+    state.live.answered[key] = idx;
+    try {
+      var m = JSON.parse(sessionStorage.getItem(ANSWERED_KEY) || "{}");
+      m[key] = idx;
+      sessionStorage.setItem(ANSWERED_KEY, JSON.stringify(m));
+    } catch(e){}
+  }
   function showIncomingQuestion(q){
     var box = byId("cfLiveQuestion");
     if(!box) return;
     if(state.live.currentQ === q.id) return;
     state.live.currentQ = q.id;
     var opts = parseOptions(q.options);
+    var picked = -1;
+    try {
+      var m = JSON.parse(sessionStorage.getItem(ANSWERED_KEY) || "{}");
+      var v = m[answeredKey(q.id)];
+      if(v !== undefined) picked = parseInt(v, 10);
+    } catch(e){}
     box.innerHTML = '<div class="cf-q-stem">#' + q.id + " " + esc(q.stem) + "</div>" +
       opts.map(function(o, i){
-        return '<button type="button" class="cf-q-opt" data-answer="' + q.id + ":" + i + '">' + "ABCD"[i] + ". " + esc(o) + "</button>";
-      }).join("");
+        return '<button type="button" class="cf-q-opt' + (i === picked ? " picked" : "") + '" data-answer="' + q.id + ":" + i + '"' + (picked >= 0 ? " disabled" : "") + '>' + "ABCD"[i] + ". " + esc(o) + "</button>";
+      }).join("") +
+      (picked >= 0 ? '<div class="cf-sub cf-q-answered-tip" style="margin-top:6px;">该题已作答：' + "ABCD"[picked] + "</div>" : "");
     var mb = state.modal && state.modal.querySelector(".cf-modal-body");
     if(!mb) return;
     mb.onclick = function(e){
       var b = e.target.closest ? e.target.closest("[data-answer]") : null;
       if(!b) return;
       var parts = b.getAttribute("data-answer").split(":");
-      cloud().submitAnswer(parts[0], parts[1]).then(function(){
-        toast("已提交答案 " + "ABCD"[parseInt(parts[1], 10)]);
-        Array.prototype.forEach.call(box.querySelectorAll(".cf-q-opt"), function(x){ x.classList.remove("picked"); });
+      var qid = parts[0], idx = parseInt(parts[1], 10);
+      if(isAnswered(qid)){ toast("该题已作答，不能重复提交", "warn"); return; }
+      cloud().submitAnswer(qid, idx).then(function(){
+        markAnswered(qid, idx);
+        toast("已提交答案 " + "ABCD"[idx]);
+        Array.prototype.forEach.call(box.querySelectorAll(".cf-q-opt"), function(x){
+          x.classList.remove("picked"); x.disabled = true;
+        });
         b.classList.add("picked");
+        var tip = box.querySelector(".cf-q-answered-tip");
+        if(tip) tip.textContent = "该题已作答：" + "ABCD"[idx];
       }).catch(function(err){ toast(err.message, "warn"); });
     };
   }

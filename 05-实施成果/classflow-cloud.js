@@ -228,16 +228,28 @@
     }).then(unwrap);
   }
 
-  /* ---------------- 轮询调度 ---------------- */
+  /* ---------------- 轮询调度 ----------------
+     连续失败时指数退避（2/4/8 倍封顶），成功即恢复基准间隔；不再静默吞异常。 */
   function poll(task, ms){
-    var timer = null, stopped = false;
+    var timer = null, stopped = false, fails = 0;
+    var base = ms || CFG.pollMs;
+    function schedule(delay){
+      if(stopped) return;
+      timer = setTimeout(run, delay);
+    }
     function run(){
       if(stopped) return;
-      Promise.resolve().then(task).catch(function(){});
+      Promise.resolve().then(task).then(function(){
+        fails = 0;
+        schedule(base);
+      }).catch(function(){
+        fails++;
+        var factor = Math.min(Math.pow(2, fails), 8);
+        schedule(base * factor);
+      });
     }
     run();
-    timer = setInterval(run, ms || CFG.pollMs);
-    return function(){ stopped = true; clearInterval(timer); };
+    return function(){ stopped = true; if(timer) clearTimeout(timer); };
   }
 
   state.identity = loadIdentity();
