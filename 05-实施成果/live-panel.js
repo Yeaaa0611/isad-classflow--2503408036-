@@ -13,6 +13,8 @@
   var BANK_KEY = "cf_quiz_bank_v1";
   var CHANNEL  = "cf_online_classroom_v1";
   var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; /* 去掉易混淆 0/O/1/I */
+  var WAVE_GAP_MS = 3 * 60 * 1000; /* 相邻弹幕间隔超过 3 分钟视为新一波时段 */
+  var MAX_DM = 1000;               /* 单节课堂弹幕记录上限 */
 
   var state = {
     tabId: "",
@@ -100,6 +102,97 @@
       p.pushLive(d.nickname || "同学", d.text || "");
     });
     state.dmCursor = list.length;
+  }
+
+  /* ---------------- 弹幕记录：按波次分时段 ---------------- */
+  function parseAt(v){
+    var d = new Date(v || 0);
+    return isNaN(d.getTime()) ? Date.now() : d.getTime();
+  }
+  function fmtHM(ts){
+    var d = new Date(ts);
+    if(isNaN(d.getTime())) return "--:--";
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+  function groupDanmaku(list){
+    var arr = (list || []).slice().sort(function(a, b){ return parseAt(a.at) - parseAt(b.at); });
+    var waves = [];
+    arr.forEach(function(d){
+      var t = parseAt(d.at);
+      var last = waves[waves.length - 1];
+      if(!last || t - last.end > WAVE_GAP_MS){
+        waves.push({ start: t, end: t, items: [d] });
+      } else {
+        last.end = t;
+        last.items.push(d);
+      }
+    });
+    return waves;
+  }
+  function waveRange(w){
+    return fmtHM(w.start) + (w.end > w.start ? "–" + fmtHM(w.end) : "");
+  }
+  function danmakuRecordHtml(room){
+    var list = (room && room.danmaku) || [];
+    var waves = groupDanmaku(list);
+    var head = '<div class="cf-on-card-t cf-on-rec-head"><span>本节课弹幕记录（' + list.length +
+      ' 条 · ' + waves.length + ' 个时段）</span>' +
+      (list.length ? '<span class="cf-on-rec-acts">' +
+        '<button type="button" class="cf-on-btn ghost sm" data-online="copyDmLog">复制记录</button>' +
+        '<button type="button" class="cf-on-btn ghost sm" data-online="exportDmLog">导出 TXT</button>' +
+      '</span>' : '') + '</div>';
+    if(!list.length){
+      return '<div class="cf-on-card">' + head +
+        '<div class="cf-on-empty">暂无弹幕记录，学生发送后会按时间段自动归档</div></div>';
+    }
+    var html = waves.map(function(w, i){
+      return '<div class="cf-on-wave">' +
+        '<div class="cf-on-wave-h">' +
+          '<span class="cf-on-wave-tag">第 ' + (i + 1) + ' 波</span>' +
+          '<span class="cf-on-wave-time">' + waveRange(w) + '</span>' +
+          '<span class="cf-on-wave-cnt">' + w.items.length + ' 条</span>' +
+        '</div>' +
+        '<div class="cf-on-wave-list">' + w.items.map(function(d){
+          return '<div class="cf-on-rec-item">' +
+            '<span class="cf-on-rec-time">' + fmtHM(d.at) + '</span>' +
+            '<b>' + esc(d.nickname || "同学") + '</b>' +
+            '<span>' + esc(d.text || "") + '</span>' +
+          '</div>';
+        }).join("") + '</div>' +
+      '</div>';
+    }).join("");
+    return '<div class="cf-on-card">' + head +
+      '<div class="cf-on-sub" style="margin:-2px 0 8px;">按发送波次自动分段（相邻弹幕间隔超过 3 分钟记为新时段），记录保存在本节课堂中，新弹幕会实时追加。</div>' +
+      html + '</div>';
+  }
+  function danmakuLogText(room){
+    var list = (room && room.danmaku) || [];
+    var waves = groupDanmaku(list);
+    var lines = [
+      "ClassFlow 课堂弹幕记录",
+      "邀请码：" + ((room || {}).code || ""),
+      "导出时间：" + new Date().toLocaleString("zh-CN"),
+      "共 " + list.length + " 条 · " + waves.length + " 个时段",
+      ""
+    ];
+    waves.forEach(function(w, i){
+      lines.push("【第 " + (i + 1) + " 波 | " + waveRange(w) + " | " + w.items.length + " 条】");
+      w.items.forEach(function(d){
+        lines.push("  " + fmtHM(d.at) + " " + (d.nickname || "同学") + "：" + (d.text || ""));
+      });
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); notify("弹幕记录已复制"); }
+    catch(e){ notify("复制失败，请使用导出 TXT", true); }
+    ta.remove();
   }
 
   /* 联机按钮上的邀请码角标（生成后保留，不遮挡右侧原有功能） */
@@ -303,8 +396,9 @@
         '<div class="cf-on-card-t">在线学生（' + students.length + '）</div>' +
         (students.length ? '<div class="cf-on-stus">' + students.map(function(n){ return '<span class="cf-on-stu">' + esc(n) + '</span>'; }).join("") + '</div>'
                          : '<div class="cf-on-empty">等待学生输入邀请码加入…</div>') +
-        '<div class="cf-on-tip" style="margin-top:8px;">学生发的弹幕会自动出现在左侧弹幕框；本窗口可随时关闭，右侧原有功能照常使用，点「联机」可回来查看邀请码或发布题目。</div>' +
+        '<div class="cf-on-tip" style="margin-top:8px;">学生发的弹幕会自动出现在左侧弹幕框，并按波次归档在下方「本节课弹幕记录」，可随时复制或导出；本窗口可关闭，右侧原有功能照常使用，点「联机」可回来查看。</div>' +
       '</div>' +
+      danmakuRecordHtml(room) +
       '<div class="cf-on-card">' +
         '<div class="cf-on-card-t">发布题目</div>' +
         '<label class="cf-on-field"><span>题目来源</span>' +
@@ -389,6 +483,7 @@
     var win = ensureWin();
     if(win.hidden) return;
     var body = byId("cfOnlineBody");
+    var scroll = body ? body.scrollTop : 0;
     var dmInput = byId("cfOnDm");
     var keepDm = dmInput ? dmInput.value : "";
     if(state.view === "choose") body.innerHTML = renderChoose();
@@ -398,6 +493,7 @@
     else if(state.view === "studentRoom") body.innerHTML = renderStudentRoom();
     var newDm = byId("cfOnDm");
     if(newDm && keepDm) newDm.value = keepDm;
+    if(body) body.scrollTop = scroll;
   }
 
   function open(view){
@@ -445,6 +541,27 @@
       if(navigator.clipboard && navigator.clipboard.writeText){
         navigator.clipboard.writeText(c).then(function(){ notify("已复制：" + c); }).catch(function(){ notify("邀请码：" + c); });
       } else notify("邀请码：" + c);
+      return;
+    }
+    if(act === "copyDmLog"){
+      var logText = danmakuLogText(room);
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(logText).then(function(){ notify("弹幕记录已复制"); }).catch(function(){ fallbackCopy(logText); });
+      } else fallbackCopy(logText);
+      return;
+    }
+    if(act === "exportDmLog"){
+      var expText = danmakuLogText(room);
+      var blob = new Blob(["\ufeff" + expText], { type:"text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "ClassFlow-弹幕记录-" + ((room || {}).code || "") + "-" + new Date().toISOString().slice(0, 10) + ".txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function(){ try { URL.revokeObjectURL(url); } catch(e){} }, 1000);
+      notify("弹幕记录已导出 TXT");
       return;
     }
     if(act === "publish"){
@@ -516,7 +633,7 @@
       updateRoom(function(r){
         r.danmaku = r.danmaku || [];
         r.danmaku.push(msg);
-        if(r.danmaku.length > 200) r.danmaku = r.danmaku.slice(-200);
+        if(r.danmaku.length > MAX_DM) r.danmaku = r.danmaku.slice(-MAX_DM);
       });
       if(state.channel){ try { state.channel.postMessage({ type:"dm", code:r0.code }); } catch(e){} }
       if(inp) inp.value = "";
@@ -641,7 +758,20 @@
       '.cf-on-code-tag{display:block;font-size:10px;font-weight:bold;letter-spacing:1px;color:#3454d1;background:#eaf0ff;border-radius:4px;padding:1px 4px;margin-top:2px;font-family:Consolas,monospace;}' +
       '.cf-on-dmbar{display:flex;gap:8px;}' +
       '.cf-on-dmbar input{flex:1;min-width:0;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:7px;padding:8px 10px;font-size:13px;font-family:inherit;}' +
-      '.cf-on-dmbar button{flex-shrink:0;}';
+      '.cf-on-dmbar button{flex-shrink:0;}' +
+      '.cf-on-rec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}' +
+      '.cf-on-rec-acts{display:flex;gap:6px;flex-shrink:0;}' +
+      '.cf-on-wave{border:1px solid #e6ebf6;border-radius:8px;margin-top:8px;overflow:hidden;}' +
+      '.cf-on-wave-h{display:flex;align-items:center;gap:8px;background:#f4f7ff;border-bottom:1px solid #e6ebf6;padding:6px 10px;font-size:12px;}' +
+      '.cf-on-wave-tag{background:#4f6ef7;color:#fff;border-radius:4px;padding:2px 7px;font-weight:bold;}' +
+      '.cf-on-wave-time{color:#3454d1;font-weight:bold;font-family:Consolas,monospace;}' +
+      '.cf-on-wave-cnt{margin-left:auto;color:#778;}' +
+      '.cf-on-wave-list{padding:4px 10px;max-height:220px;overflow-y:auto;}' +
+      '.cf-on-rec-item{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px dashed #edf0f7;font-size:12px;color:#334;line-height:1.5;}' +
+      '.cf-on-rec-item:last-child{border-bottom:0;}' +
+      '.cf-on-rec-time{color:#99a;font-family:Consolas,monospace;flex-shrink:0;}' +
+      '.cf-on-rec-item b{color:#3454d1;flex-shrink:0;}' +
+      '.cf-on-rec-item span:last-child{word-break:break-word;}';
     document.head.appendChild(s);
   }
 
