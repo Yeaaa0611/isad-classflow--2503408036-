@@ -160,29 +160,24 @@
     if(state.on) stop(); else start();
   }
 
-  function shootNext(){
-    if(!state.on) return;
+  function appendItem(name, text, colorIdx, live){
     var layer = document.getElementById("cfDanmakuPanel");
     if(!layer) return;
     var body = layer.querySelector(".cf-dm-panel-body");
     if(!body) return;
 
-    /* 循环取弹幕（循环播放），保持池子滚动不断 */
-    if(!state.queue.length){ state.queue = loadPool(); state.idx = 0; }
-    var item = state.queue[state.idx % state.queue.length];
-    state.idx++;
-
     var row = document.createElement("div");
-    row.className = "cf-dm-panel-item";
+    row.className = "cf-dm-panel-item" + (live ? " live" : "");
+    if(live) row.style.background = "rgba(79,110,247,.26)";
 
     var nick = document.createElement("span");
     nick.className = "cf-dm-panel-nick";
-    nick.textContent = item.name + "：";
-    nick.style.color = pickColor(state.idx);
+    nick.textContent = name + "：";
+    nick.style.color = pickColor(colorIdx);
 
     var txt = document.createElement("span");
     txt.className = "cf-dm-panel-text";
-    txt.textContent = item.text;
+    txt.textContent = text;
 
     row.appendChild(nick);
     row.appendChild(txt);
@@ -192,6 +187,22 @@
     while(body.childElementCount > 30){
       body.removeChild(body.firstChild);
     }
+  }
+
+  function shootNext(){
+    if(!state.on) return;
+    /* 循环取弹幕（循环播放），保持池子滚动不断 */
+    if(!state.queue.length){ state.queue = loadPool(); state.idx = 0; }
+    var item = state.queue[state.idx % state.queue.length];
+    state.idx++;
+    appendItem(item.name, item.text, state.idx, false);
+  }
+
+  /* 实时弹幕：学生通过联机课堂发来时立即插入教师弹幕框（未打开则自动打开） */
+  function pushLive(name, text){
+    if(!state.on) start();
+    state.idx++;
+    appendItem(name, text, state.idx, true);
   }
 
   /* 同步悬浮条按钮高亮 */
@@ -207,7 +218,8 @@
   window.ClassFlowDanmakuPanel = {
     open: start,
     close: stop,
-    toggle: toggle
+    toggle: toggle,
+    pushLive: pushLive
   };
 
   /* 初始同步按钮状态（防止按钮残留高亮） */

@@ -9,6 +9,7 @@
 
   var ROOM_KEY = "cf_online_classroom_v1";
   var TAB_KEY  = "cf_online_tabid_v1";
+  var SESS_KEY = "cf_online_session_v1";
   var BANK_KEY = "cf_quiz_bank_v1";
   var CHANNEL  = "cf_online_classroom_v1";
   var CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; /* 去掉易混淆 0/O/1/I */
@@ -20,7 +21,9 @@
     code: "",
     view: "choose",      /* choose | teacherSetup | teacherRoom | studentJoin | studentRoom */
     channel: null,
-    win: null
+    win: null,
+    seenDm: {},          /* 已投递到教师弹幕框的消息去重 */
+    dmCursor: 0          /* 兜底同步游标（storage 事件） */
   };
 
   /* ---------------- 工具 ---------------- */
@@ -77,22 +80,88 @@
     setTimeout(function(){ if(d.parentNode) d.remove(); }, 2600);
   }
 
+  /* ---------------- 课堂房间信号：刷新弹幕 + 重绘 ---------------- */
+  function onRoomSignal(room){
+    room = room || loadRoom();
+    if(room && state.role === "teacher" && sameRoom(room.code)) syncDanmaku(room);
+    if(state.win && !state.win.hidden) render();
+  }
+
+  /* 把学生实时弹幕投递到教师端左侧弹幕框（去重，避免重复渲染） */
+  function syncDanmaku(room){
+    var list = room && room.danmaku;
+    if(!list || !list.length) return;
+    var p = window.ClassFlowDanmakuPanel;
+    if(!p || !p.pushLive) return;
+    list.forEach(function(d){
+      var id = String(d.id || "");
+      if(!id || state.seenDm[id]) return;
+      state.seenDm[id] = true;
+      p.pushLive(d.nickname || "同学", d.text || "");
+    });
+    state.dmCursor = list.length;
+  }
+
+  /* 联机按钮上的邀请码角标（生成后保留，不遮挡右侧原有功能） */
+  function syncBtn(code){
+    var btn = byId("cfOnlineBtn");
+    if(!btn) return;
+    var tag = btn.querySelector(".cf-on-code-tag");
+    if(code){
+      if(!tag){
+        tag = document.createElement("small");
+        tag.className = "cf-on-code-tag";
+        btn.appendChild(tag);
+      }
+      tag.textContent = code;
+      btn.title = "课堂邀请码 " + code + "，点击管理联机课堂";
+    } else {
+      if(tag) tag.remove();
+      btn.title = "课堂联机";
+    }
+  }
+
+  function saveSession(){
+    try {
+      sessionStorage.setItem(SESS_KEY, JSON.stringify({
+        role: state.role, code: state.code, nickname: state.nickname
+      }));
+    } catch(e){}
+  }
+  function restoreSession(){
+    try {
+      var s = JSON.parse(sessionStorage.getItem(SESS_KEY) || "null");
+      if(!s) return;
+      state.role = s.role || "";
+      state.code = s.code || "";
+      state.nickname = s.nickname || "";
+      var room = loadRoom();
+      if(state.role === "teacher" && (!room || room.code !== state.code)){
+        state.role = ""; state.code = "";
+      }
+      if(state.role === "student" && (!room || room.code !== state.code)){
+        state.role = ""; state.code = ""; state.view = "studentJoin";
+      }
+    } catch(e){}
+  }
+
   /* ---------------- 跨标签页同步 ---------------- */
   function wireChannel(){
     if(typeof BroadcastChannel === "function"){
       try {
         state.channel = new BroadcastChannel(CHANNEL);
         state.channel.onmessage = function(e){
-          if(e && e.data && e.data.type === "sync" && sameRoom(e.data.code)) render();
+          if(e && e.data && e.data.type === "sync" && sameRoom(e.data.code)) onRoomSignal();
           if(e && e.data && e.data.type === "leave" && sameRoom(e.data.code)){
             updateRoom(function(r){ delete r.students[e.data.tabId]; });
-            render();
+            onRoomSignal();
           }
+          if(e && e.data && e.data.type === "dm" && sameRoom(e.data.code)) onRoomSignal();
         };
       } catch(e){ state.channel = null; }
     }
     window.addEventListener("storage", function(e){
-      if(e.key === ROOM_KEY && state.win && !state.win.hidden) render();
+      if(e.key === ROOM_KEY) onRoomSignal();
     });
     window.addEventListener("beforeunload", function(){
       var room = loadRoom();
@@ -146,6 +215,11 @@
         byId("cfOnBankWrap").style.display = isBank ? "" : "none";
         byId("cfOnManualWrap").style.display = isBank ? "none" : "";
       }
+    });
+    win.addEventListener("keydown", function(e){
+      if(e.key !== "Enter") return;
+      if(e.target.id === "cfOnDm"){ e.preventDefault(); handle("sendDm"); }
+      else if(e.target.id === "cfOnCode" || e.target.id === "cfOnNick"){ e.preventDefault(); handle("joinRoom"); }
     });
     state.win = win;
     return win;
@@ -229,6 +303,7 @@
         '<div class="cf-on-card-t">在线学生（' + students.length + '）</div>' +
         (students.length ? '<div class="cf-on-stus">' + students.map(function(n){ return '<span class="cf-on-stu">' + esc(n) + '</span>'; }).join("") + '</div>'
                          : '<div class="cf-on-empty">等待学生输入邀请码加入…</div>') +
+        '<div class="cf-on-tip" style="margin-top:8px;">学生发的弹幕会自动出现在左侧弹幕框；本窗口可随时关闭，右侧原有功能照常使用，点「联机」可回来查看邀请码或发布题目。</div>' +
       '</div>' +
       '<div class="cf-on-card">' +
         '<div class="cf-on-card-t">发布题目</div>' +
@@ -295,6 +370,14 @@
         (answered ? '<div class="cf-on-tip" style="margin-top:10px;">已提交答案 ' + "ABCD"[answered.choice] + '，等待教师发布下一题…</div>' : '<div class="cf-on-sub" style="margin-top:8px;">点击选项即可提交答案</div>') +
       '</div>';
     }
+    body += '<div class="cf-on-card" style="margin-top:10px;">' +
+      '<div class="cf-on-card-t">发弹幕给老师</div>' +
+      '<div class="cf-on-dmbar">' +
+        '<input id="cfOnDm" type="text" maxlength="80" placeholder="输入提问或互动内容，回车发送…">' +
+        '<button type="button" class="cf-on-btn sm" data-online="sendDm">发送</button>' +
+      '</div>' +
+      '<div class="cf-on-sub" style="margin:6px 0 0;">发送后会实时显示在教师端左侧弹幕框中</div>' +
+    '</div>';
     body += '<div style="display:flex;gap:8px;margin-top:12px;">' +
       '<button type="button" class="cf-on-btn ghost sm" data-online="backChoose">切换身份</button>' +
       '<button type="button" class="cf-on-btn danger sm" data-online="leaveRoom">退出课堂</button>' +
@@ -306,11 +389,15 @@
     var win = ensureWin();
     if(win.hidden) return;
     var body = byId("cfOnlineBody");
+    var dmInput = byId("cfOnDm");
+    var keepDm = dmInput ? dmInput.value : "";
     if(state.view === "choose") body.innerHTML = renderChoose();
     else if(state.view === "teacherSetup") body.innerHTML = renderTeacherSetup();
     else if(state.view === "teacherRoom") body.innerHTML = renderTeacherRoom();
     else if(state.view === "studentJoin") body.innerHTML = renderStudentJoin();
     else if(state.view === "studentRoom") body.innerHTML = renderStudentRoom();
+    var newDm = byId("cfOnDm");
+    if(newDm && keepDm) newDm.value = keepDm;
   }
 
   function open(view){
@@ -346,8 +433,11 @@
       state.code = code;
       saveRoom(newRoom);
       state.view = "teacherRoom";
-      render();
-      notify("邀请码已生成：" + code);
+      state.seenDm = {};
+      syncBtn(code);
+      saveSession();
+      close(); /* 生成后收起联机窗，右侧原有功能立即可用 */
+      notify("邀请码已生成：" + code + "（显示在右侧「联机」按钮上）");
       return;
     }
     if(act === "copyCode"){
@@ -386,6 +476,9 @@
       try { localStorage.removeItem(ROOM_KEY); } catch(e){}
       if(state.channel){ try { state.channel.postMessage({ type:"sync", code:"" }); } catch(e){} }
       state.code = "";
+      state.seenDm = {};
+      syncBtn("");
+      saveSession();
       state.view = "teacherSetup";
       render();
       notify("课堂已结束");
@@ -401,10 +494,33 @@
       state.nickname = nick;
       updateRoom(function(r){
         r.students[tabId()] = { nickname: nick, joinedAt: new Date().toISOString() };
+        r.danmaku = r.danmaku || [];
       });
       state.view = "studentRoom";
+      saveSession();
       render();
       notify("已进入课堂：" + code);
+      return;
+    }
+    if(act === "sendDm"){
+      var r0 = loadRoom();
+      if(!r0 || !sameRoom(r0.code)){ notify("课堂已结束，无法发送弹幕", true); return; }
+      var inp = byId("cfOnDm");
+      var text = trim(inp ? inp.value : "");
+      if(!text){ notify("请输入弹幕内容", true); return; }
+      var msg = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        tabId: tabId(), nickname: state.nickname || "同学", text: text,
+        at: new Date().toISOString()
+      };
+      updateRoom(function(r){
+        r.danmaku = r.danmaku || [];
+        r.danmaku.push(msg);
+        if(r.danmaku.length > 200) r.danmaku = r.danmaku.slice(-200);
+      });
+      if(state.channel){ try { state.channel.postMessage({ type:"dm", code:r0.code }); } catch(e){} }
+      if(inp) inp.value = "";
+      notify("弹幕已发送给老师");
       return;
     }
     if(act === "answer"){
@@ -429,6 +545,7 @@
       }
       state.code = "";
       state.view = "studentJoin";
+      saveSession();
       render();
       notify("已退出课堂");
       return;
@@ -447,17 +564,22 @@
     btn.setAttribute("data-iconed", "1");
     btn.innerHTML = '<span class="cf-ico">🔗</span><span>联机</span>';
     tools.appendChild(btn);
+    syncBtn(state.code);
     return true;
   }
   document.addEventListener("click", function(e){
     var b = e.target.closest ? e.target.closest("#cfOnlineBtn") : null;
     if(!b) return;
     e.preventDefault(); e.stopPropagation();
-    open("choose");
+    var room = loadRoom();
+    if(state.role === "teacher" && state.code && sameRoom(room && room.code)) open("teacherRoom");
+    else if(state.role === "student" && state.code && sameRoom(room && room.code)) open("studentRoom");
+    else open("choose");
   }, true);
 
   /* ---------------- 启动 ---------------- */
   addStyle();
+  restoreSession();
   wireChannel();
   var tries = 0;
   var timer = setInterval(function(){
@@ -515,7 +637,11 @@
       '.cf-on-opt em{font-style:normal;color:#1a8a4b;font-size:12px;}' +
       '.cf-on-opt.picked{border-color:#1a8a4b;background:#eefaf3;}' +
       '.cf-on-opt.picked b{background:#1a8a4b;color:#fff;}' +
-      '.cf-on-opt:disabled{cursor:default;}';
+      '.cf-on-opt:disabled{cursor:default;}' +
+      '.cf-on-code-tag{display:block;font-size:10px;font-weight:bold;letter-spacing:1px;color:#3454d1;background:#eaf0ff;border-radius:4px;padding:1px 4px;margin-top:2px;font-family:Consolas,monospace;}' +
+      '.cf-on-dmbar{display:flex;gap:8px;}' +
+      '.cf-on-dmbar input{flex:1;min-width:0;box-sizing:border-box;border:1px solid #ccd3e2;border-radius:7px;padding:8px 10px;font-size:13px;font-family:inherit;}' +
+      '.cf-on-dmbar button{flex-shrink:0;}';
     document.head.appendChild(s);
   }
 
